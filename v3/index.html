@@ -109,6 +109,12 @@ body{background:var(--bg)}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
 .k{border:0;border-radius:12px;padding:8px 12px;background:var(--blue-soft)}
 .k small{font-size:11px;color:#3b4a5a}.k b{font-size:17px;margin:2px 0 0}.k span{font-size:12px;color:#3b4a5a}
+.k small{display:block}.k b{display:inline-block;font-size:16px;margin:1px 8px 0 0}.k span{display:inline}
+main{max-width:1760px;padding:14px 24px 90px}
+.cyc{display:none}
+.tabs{align-items:center}.tabs button{padding:8px 14px;font-size:15px}
+.cycsel{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap;padding-left:12px}
+.cycsel select{padding:8px 10px;border:1.5px solid #b6c3d3;border-radius:10px;background:#fff;color:var(--navy);font-weight:600;font-size:14px}
 .k.g{background:var(--good-bg)}.k.a{background:var(--warn-bg)}.k.p{background:var(--mix-bg)}.k.r{background:var(--bad-bg)}.k.gr{background:#e9edf2}
 .btn.pri:hover{background:var(--navy)}
 .btn.ghost{border:1.5px solid var(--blue);color:var(--blue)}.btn.ghost:hover{background:var(--blue-soft)}
@@ -163,7 +169,7 @@ tr.click:hover{background:#e3edf9}
 #leg .aviso{background:var(--blue-soft);border:0;border-radius:10px;padding:10px 14px;font-size:13px;color:var(--navy);margin:12px 14px}
 #leg .lote-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #edf0f4}
 #leg .lote-n{font-weight:600}#leg .lote-d{font-size:12px;color:var(--muted)}#leg .lote-t{font-family:var(--mono);font-weight:700;color:var(--navy)}
-@media(max-width:640px){.ttl small{display:none}.who{width:100%}.chip{flex:1}main{padding:12px 12px 90px}}
+@media(max-width:640px){main{padding:12px 12px 90px}.tabs{flex-wrap:wrap;gap:6px}.cycsel{order:-1;width:100%;margin-left:0;padding-left:0}.cycsel select{flex:1;min-width:0}.ttl small{display:none}.who{width:100%}.chip{flex:1}main{padding:12px 12px 90px}}
 </style>
 </head>
 <body>
@@ -429,15 +435,15 @@ function render(){
   $('fresh').hidden=!(R.ciclo===trabajo()&&atraso>7);
   $('fresh').textContent='Las marcaciones del reloj llegan hasta el '+fds(um)+' ('+atraso+' días de atraso). Lo posterior aparecerá cuando RH cargue el reporte del reloj.';
   // ciclos
-  $('cyc').innerHTML='CICLO '+(R.idx.ciclos||[]).slice(0,8).map(c=>{const vig=c.from===trabajo();
-    const st=vig?(R.dep?EST[estadoDep()][1]:'En curso'):'Anterior';
-    return '<button type="button" data-cyc="'+c.from+'" class="'+(c.from===R.ciclo?'on':'')+'">'+fdl(c.from)+' – '+fdl(c.to)+'<span class="st">· '+st+'</span></button>';}).join('');
+  const cycSel='<label class="cycsel">Ciclo <select id="selCyc">'+(R.idx.ciclos||[]).map(c=>{const vig=c.from===trabajo();
+    const st=vig?(R.dep?EST[estadoDep()][1].toLowerCase():'en curso'):'anterior';
+    return '<option value="'+c.from+'"'+(c.from===R.ciclo?' selected':'')+'>'+fdl(c.from)+' – '+fdl(c.to)+' '+String(c.to).slice(0,4)+' · '+st+'</option>';}).join('')+'</select></label>';
   // pestañas
   const T=tabs();if(!T.some(t=>t[0]===R.tab))R.tab=T[0][0];
   const nPend=R.dep?porResolver(R.dep).filter(x=>x.abierto).length:0;
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
   $('tabs').innerHTML=T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
-    (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+'</button>').join('');
+    (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+'</button>').join('')+cycSel;
   const V={ava:vAvance,res:vResolver,aut:vAutorizar,per:vPersonal,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
@@ -492,7 +498,7 @@ function vAvance(){
     ['Horas extra',H(tot('he'))+' h','del ciclo',''],['Alim. y transp.',B(tot('vi')),'del ciclo','']].map(k=>'<div class="k '+(k[3]||'')+'"><small>'+k[0]+'</small><b>'+k[1]+'</b><span>'+k[2]+'</span></div>').join('')+'</div>'+
   '<div class="card"><h2>Avance del ciclo por departamento <small>'+esc(R.D.ciclo.texto||'')+'</small></h2><table><thead><tr><th>Departamento</th><th class="r">Personal</th><th class="r">Con marcas</th><th class="r">Marcas incompletas</th><th class="r">HE (h)</th><th class="r">Alim. y transp.</th><th>Flujo</th><th>Último paso</th></tr></thead><tbody>'+
   fil.map(f=>{const e=f.e,st=EST[e.estado||'ABIERTO'],ult=e.planilla_por?('Planilla · '+titulo(e.planilla_por)):e.autorizado_por?('Autorizó '+titulo(e.autorizado_por)):e.enviado_por?('Envió '+titulo(e.enviado_por)):'—';
-    return '<tr class="click" data-irdep="'+esc(f.d)+'"><td><b>'+esc(titulo(f.d))+'</b></td><td class="r m">'+f.n+'</td><td class="r m">'+f.con+'/'+f.n+'</td><td class="r m">'+(f.un||'—')+'</td><td class="r m">'+H(f.he)+'</td><td class="r m">'+M(f.vi)+'</td><td>'+mini(f.d)+'<span class="wl">'+st[1]+'</span></td><td><span class="wl" style="margin:0">'+esc(ult)+'</span></td></tr>';}).join('')+
+    return '<tr class="click" data-irdep="'+esc(f.d)+'"><td><b>'+esc(titulo(f.d))+'</b></td><td class="r m">'+f.n+'</td><td class="r m">'+f.con+'/'+f.n+'</td><td class="r m">'+(f.un||'—')+'</td><td class="r m">'+H(f.he)+'</td><td class="r m">'+M(f.vi)+'</td><td style="white-space:nowrap">'+mini(f.d)+' <span class="wl" style="display:inline;margin-left:6px">'+st[1]+'</span></td><td><span class="wl" style="margin:0">'+esc(ult)+'</span></td></tr>';}).join('')+
   '</tbody></table></div>';
 }
 
@@ -847,6 +853,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$('dd').hidden=true;});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-fix]');if(f){e.preventDefault();guardarFix(f);}});
 document.addEventListener('change',e=>{
+  if(e.target.id==='selCyc'){const v=e.target.value;$('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo el ciclo…</div>';
+    cargarCiclo(v).then(()=>{R.fic=null;R.tab=tabs()[0][0];render();if(R.dep)precargarPersonas(R.dep).then(render);}).catch(er=>toast(er.message,5000));return;}
   if(e.target.id==='selDep'){R.dep=e.target.value;R.fic=null;render();if(R.dep)precargarPersonas(R.dep).then(render);return;}
   const f=e.target.closest('form[data-fix]');
   if(f){const v=R.open[f.dataset.fix]||(R.open[f.dataset.fix]={});v[e.target.name]=e.target.value;

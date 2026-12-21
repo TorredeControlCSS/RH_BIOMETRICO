@@ -3,7 +3,7 @@
    · Los datos publicados (rh_*.json) se piden siempre a la red; si no hay red, se usa la
      última copia guardada.
    · Las llamadas al servidor (script.google.com) nunca se guardan: las maneja la cola. */
-const VERSION = 'rhv3-2026-12-21e';
+const VERSION = 'rhv3-2026-12-21f';
 const APP = ['./', './index.html', './manifest.json', '../icons/icon-192.png', '../icons/icon-512.png', '../favicon.ico'];
 
 self.addEventListener('install', e => {
