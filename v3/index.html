@@ -105,9 +105,11 @@ body{background:var(--bg)}
 .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .tabs button.on .n{background:var(--gold);color:var(--navy)}
 .card{box-shadow:0 1px 3px rgba(11,31,58,.12)}
-.card h2{background:#e9eff7;border-bottom:2px solid var(--blue);color:var(--navy)}
-.k{border-left:5px solid var(--blue);box-shadow:0 1px 3px rgba(11,31,58,.10)}
-.k.g{border-left-color:var(--good)}.k.p{border-left-color:var(--mix)}.k.r{border-left-color:var(--bad)}
+.card h2{background:#e9eff7;color:var(--navy)}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.k{border:0;border-radius:12px;padding:8px 12px;background:var(--blue-soft)}
+.k small{font-size:11px;color:#3b4a5a}.k b{font-size:17px;margin:2px 0 0}.k span{font-size:12px;color:#3b4a5a}
+.k.g{background:var(--good-bg)}.k.a{background:var(--warn-bg)}.k.p{background:var(--mix-bg)}.k.r{background:var(--bad-bg)}.k.gr{background:#e9edf2}
 .btn.pri:hover{background:var(--navy)}
 .btn.ghost{border:1.5px solid var(--blue);color:var(--blue)}.btn.ghost:hover{background:var(--blue-soft)}
 th{background:#eef2f7;color:#38444f}
@@ -384,11 +386,11 @@ async function arrancar(){
 const MENORES=['de','del','la','las','los','y','e','o','a','en'];
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])([a-záéíóúñü])/g,(m,a,b)=>a+b.toUpperCase()).replace(/ (\S+)/g,(m,w)=>MENORES.indexOf(w.toLowerCase())>=0?' '+w.toLowerCase():m);
 function tabs(){
-  if(soloLectura())return [['per','Personal'],['he','Horas extras'],['cie','Cierre del ciclo'],['his','Historial']];
+  if(soloLectura())return [['per','Personal'],['cie','Cierre del ciclo'],['his','Historial']];
   const n=nivel();
-  if(n==='SECRETARIA')return [['res','Por resolver'],['per','Mi personal'],['he','Horas extras'],['cie','Cierre del ciclo'],['his','Historial']];
-  if(n==='JEFE')return [['aut','Por autorizar'],['res','Pendientes'],['per','Mi personal'],['he','Horas extras'],['cie','Cierre del ciclo'],['his','Historial']];
-  return [['ava','Avance del ciclo'],['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['he','Horas extras'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']];
+  if(n==='SECRETARIA')return [['res','Por resolver'],['per','Mi personal'],['cie','Cierre del ciclo'],['his','Historial']];
+  if(n==='JEFE')return [['aut','Por autorizar'],['res','Pendientes'],['per','Mi personal'],['cie','Cierre del ciclo'],['his','Historial']];
+  return [['ava','Avance del ciclo'],['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']];
 }
 
 /* ══ Render ═════════════════════════════════════════════════════ */
@@ -410,14 +412,14 @@ function render(){
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
   $('tabs').innerHTML=T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
     (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+'</button>').join('');
-  const V={ava:vAvance,res:vResolver,aut:vAutorizar,per:vPersonal,he:vHE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
+  const V={ava:vAvance,res:vResolver,aut:vAutorizar,per:vPersonal,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
 }
 function barra(){
   if(R.tab==='his'||R.tab==='bit'||R.tab==='ava')return '';
   const S=R.S;let sel='';
-  if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(R.tab==='he'?'Todos los departamentos':S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')</option>').join('')+'</select>';
+  if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')</option>').join('')+'</select>';
   else sel='<span class="fixed">'+esc(titulo(R.dep))+'</span>';
   const ro=soloLectura()?'<span class="tag t-gr">Ciclo anterior · solo lectura</span>':'';
   return '<div class="bar">'+sel+(R.tab==='per'&&!R.fic?'<input id="busca" placeholder="Buscar por nombre, cédula o N° de funcionario" value="'+esc(R.filtro)+'">':'')+ro+'</div>';
@@ -451,29 +453,7 @@ function previo(){
   return null;
 }
 
-/* ── Horas extras ── */
-function vHE(){
-  const deps=R.dep?[R.dep]:R.S.deps,Dp=previo();
-  const prev={};if(Dp)deps.forEach(d=>gente(d,Dp).forEach(p=>prev[p.k]=p.he));
-  let L=[];deps.forEach(d=>gente(d).forEach(p=>{if(!p.baja)L.push(Object.assign({d,dh:p.asi.filter(a=>a.horas_extra&&a.horas_extra!=='00:00').length},p));}));
-  const f=R.hef||'con';
-  const tot=k=>L.reduce((s,p)=>s+p[k],0),conHE=L.filter(p=>p.he>0),tope=L.filter(p=>p.he>40);
-  const V=(f==='tope'?tope:f==='con'?conHE:L).sort((a,b)=>b.he-a.he);
-  const mx=Math.max(48,...V.map(p=>p.he)),Vv=R.heTodo?V:V.slice(0,40);
-  const kp='<div class="kpis"><div class="k"><small>Horas extra del ciclo</small><b>'+H(tot('he'))+' h</b><span>'+conHE.length+' personas con horas extra</span></div>'+
-    '<div class="k g"><small>Se pagan</small><b>'+H(tot('hp'))+' h</b><span>parte entera, máximo 40 h por persona</span></div>'+
-    '<div class="k p"><small>A tiempo compensatorio</small><b>'+H(tot('tx'))+' h</b><span>fracción y excedente</span></div>'+
-    '<div class="k r"><small>Pasan del tope</small><b>'+tope.length+'</b><span>más de 40 h en el ciclo</span></div></div>';
-  return kp+'<div class="card"><h2>Horas extra por persona <small>'+esc(R.dep?titulo(R.dep):'todos los departamentos')+' · '+esc(R.D.ciclo.texto||'')+'</small><button class="btn ghost sm" type="button" id="xlsHE">Excel</button></h2>'+
-    '<div class="filt">'+[['con','Con horas extra ('+conHE.length+')'],['tope','Pasan del tope ('+tope.length+')'],['todos','Todos ('+L.length+')']].map(x=>'<button type="button" data-hef="'+x[0]+'" class="'+(f===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</div>'+
-    '<div class="leg"><span><i style="background:var(--blue)"></i>se paga</span><span><i style="background:var(--mix)"></i>va a tiempo compensatorio</span><span><i style="background:var(--bad);width:3px"></i>tope de 40 h</span></div>'+
-    '<table><thead><tr><th>Colaborador</th><th class="r">Días con HE</th><th style="width:28%">Distribución</th><th class="r">HE</th><th class="r">Se pagan</th><th class="r">A T.C.</th><th class="r">Ciclo anterior</th></tr></thead><tbody>'+
-    (V.length?Vv.map(p=>{const pa=prev[p.k];return '<tr class="click" data-hefic="'+esc(p.n)+'" data-dep="'+esc(p.d)+'"><td><b>'+esc(titulo(p.n))+'</b><span class="wl">'+esc(R.dep?p.cargo:titulo(p.d))+'</span></td><td class="r m">'+p.dh+'</td>'+
-      '<td><div class="dist"><span style="left:0;width:'+(p.hp/mx*100).toFixed(1)+'%;background:var(--blue)"></span><span style="left:'+(p.hp/mx*100).toFixed(1)+'%;width:'+(p.tx/mx*100).toFixed(1)+'%;background:var(--mix)"></span><span class="tope" style="left:'+(40/mx*100).toFixed(1)+'%"></span></div></td>'+
-      '<td class="r m"><b>'+H(p.he)+'</b></td><td class="r m">'+H(p.hp)+'</td><td class="r m">'+H(p.tx)+'</td><td class="r m">'+(pa!=null?H(pa)+(pa>0&&p.he!==pa?' <span class="'+(p.he>pa?'d-up':'d-dn')+'">'+(p.he>pa?'▲':'▼')+'</span>':''):'—')+'</td></tr>';}).join(''):'<tr><td colspan="7" class="empty">Nadie en este filtro.</td></tr>')+
-    '</tbody></table>'+(V.length>40?'<div class="acts"><button class="btn ghost sm" type="button" id="heTodo">'+(R.heTodo?'Mostrar solo las primeras 40':'Mostrar las '+V.length+' personas')+'</button></div>':'')+
-    '<div class="acts"><span class="why">Regla: se paga la parte entera del total del ciclo, hasta 40 h. La fracción de hora y lo que pase de 40 h va al saldo de tiempo compensatorio. Toque una persona para ver su asistencia día por día.</span></div></div>';
-}
+
 
 /* ── Avance (gerencial) ── */
 function vAvance(){
@@ -482,8 +462,8 @@ function vAvance(){
     return {d,n:G.length,con,un,e,he:G.reduce((s,p)=>s+p.he,0),vi:G.reduce((s,p)=>s+p.vi,0)};}).sort((a,b)=>b.n-a.n);
   const c=k=>fil.filter(f=>(f.e.estado||'ABIERTO')===k).length;
   const tot=k=>fil.reduce((s,f)=>s+f[k],0);
-  return '<div class="kpis">'+[['Personal',tot('n'),fil.length+' departamentos'],['Abiertos',c('ABIERTO'),'aún capturando'],['Por autorizar',c('ENVIADO'),'esperan al jefe'],['Autorizados',c('AUTORIZADO'),'listos para planilla'],['Planilla generada',c('PLANILLA'),'cerrados'],
-    ['Horas extra',H(tot('he'))+' h','del ciclo'],['Alim. y transp.',B(tot('vi')),'del ciclo']].map(k=>'<div class="k"><small>'+k[0]+'</small><b>'+k[1]+'</b><span>'+k[2]+'</span></div>').join('')+'</div>'+
+  return '<div class="kpis">'+[['Personal',tot('n'),fil.length+' departamentos','gr'],['Abiertos',c('ABIERTO'),'aún capturando','a'],['Por autorizar',c('ENVIADO'),'esperan al jefe','a'],['Autorizados',c('AUTORIZADO'),'listos para planilla','g'],['Planilla generada',c('PLANILLA'),'cerrados','g'],
+    ['Horas extra',H(tot('he'))+' h','del ciclo',''],['Alim. y transp.',B(tot('vi')),'del ciclo','']].map(k=>'<div class="k '+(k[3]||'')+'"><small>'+k[0]+'</small><b>'+k[1]+'</b><span>'+k[2]+'</span></div>').join('')+'</div>'+
   '<div class="card"><h2>Avance del ciclo por departamento <small>'+esc(R.D.ciclo.texto||'')+'</small></h2><table><thead><tr><th>Departamento</th><th class="r">Personal</th><th class="r">Con marcas</th><th class="r">Marcas incompletas</th><th class="r">HE (h)</th><th class="r">Alim. y transp.</th><th>Flujo</th><th>Último paso</th></tr></thead><tbody>'+
   fil.map(f=>{const e=f.e,st=EST[e.estado||'ABIERTO'],ult=e.planilla_por?('Planilla · '+titulo(e.planilla_por)):e.autorizado_por?('Autorizó '+titulo(e.autorizado_por)):e.enviado_por?('Envió '+titulo(e.enviado_por)):'—';
     return '<tr class="click" data-irdep="'+esc(f.d)+'"><td><b>'+esc(titulo(f.d))+'</b></td><td class="r m">'+f.n+'</td><td class="r m">'+f.con+'/'+f.n+'</td><td class="r m">'+(f.un||'—')+'</td><td class="r m">'+H(f.he)+'</td><td class="r m">'+M(f.vi)+'</td><td>'+mini(f.d)+'<span class="wl">'+st[1]+'</span></td><td><span class="wl" style="margin:0">'+esc(ult)+'</span></td></tr>';}).join('')+
@@ -581,9 +561,10 @@ function vFicha(){
   const p=gente(R.dep).find(x=>x.n===R.fic);if(!p){R.fic=null;return vPersonal();}
   const P=R.pers[norm(p.jn||p.n)];
   if(P===undefined){persona(p.jn||p.n).then(render);}
-  const ft=[['asi','Asistencia'],['via','Alimentación y transporte'],['txt','Tiempo compensatorio'],['vac','Vacaciones'],['nov','Novedades']];
+  const ft=[['asi','Asistencia'],['he','Horas extras'],['via','Alimentación y transporte'],['txt','Tiempo compensatorio'],['vac','Vacaciones'],['nov','Novedades']];
   let cuerpo='';
   if(R.ft==='asi')cuerpo=fAsistencia(p);
+  else if(R.ft==='he')cuerpo=fHE(p,P);
   else if(R.ft==='via')cuerpo=fViaticos(p);
   else if(P===undefined)cuerpo='<div class="empty"><span class="spin"></span> Leyendo…</div>';
   else if(R.ft==='txt')cuerpo=fTxt(P);
@@ -605,6 +586,30 @@ function fAsistencia(p){
       '<td class="m">'+(a.ajustado&&a.salida_original&&a.salida_original!==a.salida?'<span class="adj">'+hora(a.salida_original)+'</span>':'')+(u&&!a.ajustado?'—':hora(a.salida))+'</td><td class="r m">'+(a.horas_trabajadas||'—')+'</td><td class="r m">'+(he?a.horas_extra:'00:00')+'</td><td>'+obs+
       (editable&&!nv&&!lc?' <button class="btn ghost sm" type="button" data-corregir="'+id+'" data-n="'+esc(p.n)+'" data-f="'+a.fecha+'" data-e="'+hhmm(a.entrada)+'" data-s="'+hhmm(u?'':a.salida)+'">Corregir</button>':'')+'</td></tr>'+
       (R.open[id]&&editable?'<tr><td colspan="7">'+formFix({k:'marca',p,f:a.fecha,ent:hhmm(a.entrada)},id)+'</td></tr>':'');}).join('')+'</tbody></table>';
+}
+function fHE(p,P){
+  const Dp=previo(),pa=Dp?gente(R.dep,Dp).find(x=>x.k===p.k):null;
+  const dias=p.asi.filter(a=>a.horas_extra&&a.horas_extra!=='00:00');
+  const mv=P&&P.txt&&P.txt.movimientos?P.txt.movimientos.find(m=>m.tipo==='CICLO'&&String(m.ciclo||'').indexOf(R.D.ciclo.from)===0):null;
+  const tope=mv&&mv.cap_pago!=null?+mv.cap_pago:null;
+  const kp='<div class="kpis" style="padding:12px 14px 0"><div class="k"><small>Horas extra del ciclo</small><b>'+H(p.he)+' h</b><span>'+dias.length+' día'+(dias.length===1?'':'s')+' con horas extra</span></div>'+
+    '<div class="k g"><small>Se pagan</small><b>'+H(p.hp)+' h</b><span>'+(tope!=null?'tope manual de '+tope+' h':'parte entera, máximo 40 h')+'</span></div>'+
+    '<div class="k p"><small>A tiempo compensatorio</small><b>'+H(p.tx)+' h</b><span>fracción y excedente</span></div>'+
+    '<div class="k gr"><small>Ciclo anterior</small><b>'+(pa?H(pa.he)+' h':'—')+'</b><span>'+(pa?'pagadas '+H(pa.hp)+' h':Dp?'sin datos':'leyendo…')+'</span></div></div>';
+  if(!dias.length)return kp+'<div class="empty">Sin horas extra en el ciclo.</div>';
+  return kp+'<div class="acts" style="border-top:0;border-bottom:1px solid var(--line);background:none"><button class="btn pri sm" type="button" id="pdfHE">Generar PDF</button><button class="btn ghost sm" type="button" id="xlsHEp">Generar Excel</button></div>'+
+  '<table><thead><tr><th>Fecha</th><th>Día</th><th>Entrada</th><th>Salida</th><th class="r">Trabajadas</th><th class="r">Horas extra</th></tr></thead><tbody>'+
+  dias.map(a=>'<tr class="he"><td class="m">'+fds(a.fecha)+'</td><td>'+(a.dia||dia(a.fecha))+'</td><td class="m">'+hora(a.entrada)+'</td><td class="m">'+hora(a.salida)+'</td><td class="r m">'+(a.horas_trabajadas||'—')+'</td><td class="r m"><b>'+a.horas_extra+'</b></td></tr>').join('')+
+  '</tbody><tfoot><tr><td colspan="5">Total del ciclo · se pagan '+H(p.hp)+' h · a tiempo compensatorio '+H(p.tx)+' h</td><td class="r m">'+H(p.he)+'</td></tr></tfoot></table>';
+}
+function pdfHE(p){
+  return async()=>{const {doc,y}=await pdfBase('HORAS EXTRA DEL CICLO');
+    let yy=pdfFicha(doc,y,[['FUNCIONARIO',p.n,'CÉDULA',p.ced],['CARGO',p.cargo,'DEPARTAMENTO',R.dep],['N° FUNCIONARIO',p.num,'PERÍODO',fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)]]);
+    doc.autoTable({startY:yy,theme:'grid',head:[['HORAS EXTRA DEL CICLO','SE PAGAN','A TIEMPO COMPENSATORIO']],body:[[H(p.he),H(p.hp),H(p.tx)]],styles:{fontSize:8.5,halign:'center',lineColor:[0,0,0],lineWidth:.5,textColor:[20,20,20]},headStyles:{fillColor:[238,242,247],textColor:[11,31,58]},margin:{left:36,right:36}});
+    doc.autoTable({startY:doc.lastAutoTable.finalY+10,theme:'grid',head:[['Fecha','Día','Entrada','Salida','Trabajadas','Horas extra']],
+      body:p.asi.filter(a=>a.horas_extra&&a.horas_extra!=='00:00').map(a=>[fds(a.fecha),a.dia||dia(a.fecha),hora(a.entrada),hora(a.salida),a.horas_trabajadas||'—',a.horas_extra]),
+      styles:{fontSize:7.8,cellPadding:3,halign:'center',lineColor:[0,0,0],lineWidth:.4,textColor:[20,20,20]},headStyles:{fillColor:[238,242,247],textColor:[11,31,58]},margin:{left:36,right:36}});
+    pdfPie(doc);doc.save('HORAS_EXTRA_'+clave(p.n)+'_'+R.D.ciclo.from+'.pdf');toast('PDF descargado.');};
 }
 function fViaticos(p){
   const r=p.via;
@@ -799,7 +804,7 @@ async function generarPlanilla(btn){
 
 /* ══ Eventos ════════════════════════════════════════════════════ */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('button,tr[data-fic],tr[data-irdep],tr[data-hefic]');if(!t)return;
+  const t=e.target.closest('button,tr[data-fic],tr[data-irdep]');if(!t)return;
   const d=t.dataset;
   if(d.tab){R.tab=d.tab;R.fic=null;render();window.scrollTo({top:0});return;}
   if(d.cyc){if(d.cyc===R.ciclo&&R.tab!=='his')return;$('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo el ciclo…</div>';
@@ -807,8 +812,6 @@ document.addEventListener('click',e=>{
   if(d.irdep){R.dep=d.irdep;R.tab='per';R.fic=null;render();precargarPersonas(R.dep).then(render);return;}
   if(d.fic){R.fic=d.fic;R.ft='asi';render();window.scrollTo({top:0});return;}
   if(d.ft){R.ft=d.ft;render();return;}
-  if(d.hef){R.hef=d.hef;R.heTodo=false;render();return;}
-  if(d.hefic){if(d.dep&&R.dep!==d.dep){R.dep=d.dep;precargarPersonas(R.dep).then(render);}R.tab='per';R.fic=d.hefic;R.ft='asi';render();window.scrollTo({top:0});return;}
   if(d.abrir){R.open[d.abrir]=R.open[d.abrir]?undefined:{};if(!R.open[d.abrir])delete R.open[d.abrir];render();return;}
   if(d.corregir){R.open[d.corregir]=R.open[d.corregir]?undefined:{entrada:d.e,salida:d.s};if(!R.open[d.corregir])delete R.open[d.corregir];render();return;}
   if(d.autorizar){autorizar(d.autorizar);return;}
@@ -826,11 +829,11 @@ document.addEventListener('click',e=>{
     jget('rh_index.json').then(ix=>{R.idx=ix;return cargarCiclo(R.ciclo);}).then(()=>{render();refrescarSesion();if(R.dep)precargarPersonas(R.dep).then(render);toast('Datos actualizados');});return;}
   if(id==='mInstalar'){instalar();return;}
   if(id==='bRefBit'){refrescarSesion();return;}
-  if(id==='heTodo'){R.heTodo=!R.heTodo;render();return;}
-  if(id==='xlsHE'){const deps=R.dep?[R.dep]:R.S.deps,F=[];deps.forEach(d=>gente(d).forEach(p=>{if(!p.baja)F.push([p.num,p.n,titulo(d),p.asi.filter(a=>a.horas_extra&&a.horas_extra!=='00:00').length,+p.he.toFixed(2),+p.hp.toFixed(2),+p.tx.toFixed(2)]);}));
-    conBoton(t,()=>excel('HORAS_EXTRA_'+(R.dep?clave(R.dep):'TODOS'),'Horas extra por persona',[['Ciclo',R.D.ciclo.texto||''],['Departamento',R.dep?titulo(R.dep):'Todos']],[{h:'N° funcionario',w:18},{h:'Colaborador',w:32},{h:'Departamento',w:28},{h:'Días con HE',t:'num',w:10},{h:'HE (h)',t:'dec',w:10},{h:'Se pagan (h)',t:'dec',w:11},{h:'A T.C. (h)',t:'dec',w:11}],F.sort((a,b)=>b[4]-a[4])));return;}
   const p=R.fic?gente(R.dep).find(x=>x.n===R.fic):null;
   if(id==='pdfAsi'&&p){conBoton(t,pdfAsistencia(p));return;}
+  if(id==='pdfHE'&&p){conBoton(t,pdfHE(p));return;}
+  if(id==='xlsHEp'&&p){conBoton(t,()=>excel('HORAS_EXTRA_'+clave(p.n),'Horas extra del ciclo · '+titulo(p.n),metaCiclo().concat([['Horas extra del ciclo',H(p.he)],['Se pagan',H(p.hp)],['A tiempo compensatorio',H(p.tx)]]),[{h:'Fecha',w:12},{h:'Día',w:7},{h:'Entrada',w:11},{h:'Salida',w:11},{h:'Trabajadas',w:11},{h:'Horas extra',w:11}],
+    p.asi.filter(a=>a.horas_extra&&a.horas_extra!=='00:00').map(a=>[fds(a.fecha),a.dia||dia(a.fecha),hora(a.entrada),hora(a.salida),a.horas_trabajadas||'',a.horas_extra])));return;}
   if(id==='pdfVia'&&p){conBoton(t,pdfViaticos(p));return;}
   if(id==='xlsAsi'&&p){conBoton(t,()=>excel('ASISTENCIA_'+clave(p.n),'Registro de asistencia · '+titulo(p.n),metaCiclo(),[{h:'Fecha',w:12},{h:'Día',w:7},{h:'Entrada',w:11},{h:'Salida',w:11},{h:'Trabajadas',w:11},{h:'Extra',w:9},{h:'Observación',w:34}],
     p.asi.map(a=>{const u=una(a),nv=novDe(p.n,a.fecha)[0];return [fds(a.fecha),a.dia||dia(a.fecha),hora(a.entrada),u&&!a.ajustado?'—':hora(a.salida),a.horas_trabajadas||'',a.horas_extra||'',[a.ajustado?'Corregida':'',nv?(TIPO_TXT[nv.tipo]||nv.tipo):'',u&&!a.ajustado&&!nv?'Una sola marca':''].filter(Boolean).join(' · ')];})));return;}
