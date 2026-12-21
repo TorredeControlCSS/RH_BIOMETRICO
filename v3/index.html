@@ -169,7 +169,35 @@ tr.click:hover{background:#e3edf9}
 #leg .aviso{background:var(--blue-soft);border:0;border-radius:10px;padding:10px 14px;font-size:13px;color:var(--navy);margin:12px 14px}
 #leg .lote-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #edf0f4}
 #leg .lote-n{font-weight:600}#leg .lote-d{font-size:12px;color:var(--muted)}#leg .lote-t{font-family:var(--mono);font-weight:700;color:var(--navy)}
-@media(max-width:640px){main{padding:12px 12px 90px}.tabs{flex-wrap:wrap;gap:6px}.cycsel{order:-1;width:100%;margin-left:0;padding-left:0}.cycsel select{flex:1;min-width:0}.ttl small{display:none}.who{width:100%}.chip{flex:1}main{padding:12px 12px 90px}}
+/* ── Pestañas: los botones en su propia fila que se desliza; el ciclo al lado (o arriba en celular) ── */
+.tabsc{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.fresh .sh,.ttl .cort,.dd .solomovil{display:none}
+/* ── Celular ── */
+@media(max-width:640px){
+  header{padding:8px 12px;gap:8px;flex-wrap:nowrap}
+  .logo{width:32px;height:32px}
+  .ttl{min-width:0;flex:1}.ttl h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ttl h1 .dl,.ttl small,#bSalir{display:none}.ttl h1 .cort,.dd .solomovil{display:inline}.dd button.solomovil{display:block}
+  .who{width:auto;flex-wrap:nowrap;gap:6px}
+  .sync{padding:9px}#syncTxt{display:none}
+  .chip{flex:none;padding:5px 9px;font-size:0}.chip b{font-size:13px}
+  .menu>button{width:36px;height:36px}
+  .fresh{padding:7px 12px;font-size:13px}.fresh .lg{display:none}.fresh .sh{display:inline}
+  .tabs{flex-wrap:wrap;gap:8px;padding:8px 12px}
+  .tabsc{flex:1 1 100%;flex-wrap:nowrap;padding-bottom:2px}.tabs button{flex:none;padding:7px 12px;font-size:14px}
+  .cycsel{order:-1;width:100%;margin-left:0;padding-left:0}.cycsel select{flex:1;min-width:0}
+  main{padding:10px 10px 90px}
+  .card h2{font-size:15px}.card h2 small{font-size:12px}
+  /* Tablas como tarjetas: cada fila se lee de arriba abajo, sin deslizar de lado */
+  main table,#leg table{min-width:0!important}
+  main thead,#leg thead{display:none}
+  main tbody tr,main tfoot tr{display:block;padding:9px 12px;border-bottom:1px solid #e3e8ef}
+  main tbody td,main tfoot td{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:2px 0!important;border:0!important;text-align:right!important;background:none}
+  main td::before{content:attr(data-l);color:var(--muted);font:500 12px var(--ff);text-align:left;flex:none}
+  main td:first-child{display:block;text-align:left!important;font-size:15px;padding-bottom:4px!important}
+  main td:first-child::before,main td[colspan]::before,main td:not([data-l])::before{content:none}
+  main td[colspan]{display:block;text-align:left!important}
+  main td:empty{display:none}
+}
 </style>
 </head>
 <body>
@@ -191,7 +219,7 @@ tr.click:hover{background:#e3edf9}
 <div id="app" hidden>
 <header>
   <img class="logo" src="../icons/icon-192.png" alt="">
-  <div class="ttl"><h1>Recursos Humanos · Dirección Nacional de Logística</h1><small>CEDIS Panamá · biométrico y beneficios</small></div>
+  <div class="ttl"><h1><span class="dl">Recursos Humanos · Dirección Nacional de Logística</span><span class="cort">RH · DINALOG</span></h1><small>CEDIS Panamá · biométrico y beneficios</small></div>
   <div class="who">
     <button class="sync" id="sync" type="button"><i class="dot" id="dot"></i><span id="syncTxt">Todo guardado</span></button>
     <div class="chip" id="chip"></div>
@@ -199,6 +227,7 @@ tr.click:hover{background:#e3edf9}
     <div class="menu"><button id="mb" type="button" aria-label="Más opciones">⋯</button>
       <div class="dd" id="dd" hidden>
         <button type="button" id="mInstalar" hidden>⬇ Instalar en este equipo<small>Se abre como aplicación</small></button>
+        <button type="button" id="mSalir" class="solomovil">Salir<small>Cerrar la sesión en este equipo</small></button>
         <button type="button" id="mRecargar">⟳ Volver a leer los datos<small>Trae lo último publicado</small></button>
         <a href="../" target="_blank" rel="noopener">↗ Panel anterior<small>Discrepancias, Yarvis y herramientas de RH</small></a>
       </div>
@@ -433,7 +462,7 @@ function render(){
   const um=R.D.ciclo.ultima_marcacion||R.D.ciclo.to;
   const atraso=Math.round((Date.now()-new Date(um+'T12:00:00'))/864e5);
   $('fresh').hidden=!(R.ciclo===trabajo()&&atraso>7);
-  $('fresh').textContent='Las marcaciones del reloj llegan hasta el '+fds(um)+' ('+atraso+' días de atraso). Lo posterior aparecerá cuando RH cargue el reporte del reloj.';
+  $('fresh').innerHTML='<span class="lg">Las marcaciones del reloj llegan hasta el '+fds(um)+' ('+atraso+' días de atraso). Lo posterior aparecerá cuando RH cargue el reporte del reloj.</span><span class="sh">Reloj cargado hasta el '+fds(um)+' · '+atraso+' días de atraso</span>';
   // ciclos
   const cycSel='<label class="cycsel">Ciclo <select id="selCyc">'+(R.idx.ciclos||[]).map(c=>{const vig=c.from===trabajo();
     const st=vig?(R.dep?EST[estadoDep()][1].toLowerCase():'en curso'):'anterior';
@@ -442,8 +471,8 @@ function render(){
   const T=tabs();if(!T.some(t=>t[0]===R.tab))R.tab=T[0][0];
   const nPend=R.dep?porResolver(R.dep).filter(x=>x.abierto).length:0;
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
-  $('tabs').innerHTML=T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
-    (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+'</button>').join('')+cycSel;
+  $('tabs').innerHTML='<div class="tabsc">'+T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
+    (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
   const V={ava:vAvance,res:vResolver,aut:vAutorizar,per:vPersonal,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
@@ -807,6 +836,11 @@ async function generarPlanilla(btn){
   });
 }
 
+/* Cada celda lleva el nombre de su columna: en el celular la fila se muestra como tarjeta */
+function etiquetarTablas(raiz){(raiz||document).querySelectorAll('table').forEach(t=>{const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent.trim());if(!hs.length)return;
+  t.querySelectorAll('tbody tr,tfoot tr').forEach(tr=>{let i=0;[...tr.children].forEach(td=>{const cs=+td.getAttribute('colspan')||1;if(cs===1&&hs[i]&&!td.hasAttribute('data-l'))td.setAttribute('data-l',hs[i]);i+=cs;});});});}
+new MutationObserver(()=>{cancelAnimationFrame(etiquetarTablas.f);etiquetarTablas.f=requestAnimationFrame(()=>etiquetarTablas());}).observe(document.body,{childList:true,subtree:true});
+
 /* ══ Eventos ════════════════════════════════════════════════════ */
 document.addEventListener('click',e=>{
   const t=e.target.closest('button,tr[data-fic],tr[data-irdep]');if(!t)return;
@@ -826,7 +860,7 @@ document.addEventListener('click',e=>{
   if(id==='volver'){R.fic=null;render();return;}
   if(id==='bEnviar'){enviar();return;}
   if(id==='bPlanilla'){generarPlanilla(t);return;}
-  if(id==='bSalir'){salir();return;}
+  if(id==='bSalir'||id==='mSalir'){$('dd').hidden=true;salir();return;}
   if(id==='sync'){$('drawer').hidden=!$('drawer').hidden;return;}
   if(id==='dClose'){$('drawer').hidden=true;return;}
   if(id==='mb'){e.stopPropagation();$('dd').hidden=!$('dd').hidden;return;}
