@@ -139,6 +139,30 @@ tr.click:hover{background:#e3edf9}
 .dist{height:14px;background:#e5e9ef;border-radius:7px;position:relative;overflow:hidden;min-width:120px}.dist span{position:absolute;top:0;bottom:0}
 .tope{width:2px;background:var(--bad)}
 .d-up{color:var(--bad);font-weight:700}.d-dn{color:var(--good);font-weight:700}
+/* ── Secciones traídas del panel actual (Tiempo compensatorio, Vacaciones, Incidencias) ── */
+#leg{--line-soft:#e6ebf1;--white:#fff;--ok:#166534;--ok-bg:#dcfce7;padding:14px}
+#leg .panel{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow-x:auto}
+#leg .panel-h{padding:11px 14px;background:#e9eff7;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#leg .panel-t{font-size:15px;font-weight:700;color:var(--navy)}
+#leg .panel-b{padding:14px}
+#leg .kpis{margin-bottom:12px}
+#leg .kpi{background:var(--blue-soft);border:0!important;border-radius:12px;padding:8px 12px}
+#leg .kpi-l{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#3b4a5a}
+#leg .kpi-v{font-family:var(--mono);font-size:17px;font-weight:700;color:var(--navy);margin-top:2px}
+#leg .kpi-s{font-size:12px;color:#3b4a5a}
+#leg .row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+#leg .fld{display:flex;flex-direction:column;gap:5px}#leg .grow{flex:1;min-width:220px}
+#leg .fld label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+#leg select,#leg input[type=date],#leg input[type=number],#leg input[type=text],#leg input[type=password]{border:1px solid #b6c3d3;border-radius:8px;padding:7px 10px;font-size:14px;background:#fff;height:38px}
+#leg .btn{background:#fff;border:1.5px solid var(--blue);color:var(--blue);border-radius:10px;padding:7px 14px;font-weight:600;font-size:14px}
+#leg .btn:hover{background:var(--blue-soft)}#leg .btn-main{background:var(--blue);color:#fff}#leg .btn-main:hover{background:var(--navy)}
+#leg .chip{display:inline-block;background:#eef2f7;color:#5b6b7d;border-radius:999px;padding:2px 9px;font-size:12px;line-height:1.4}
+#leg th,#leg td{text-align:center}#leg td.l,#leg th.l{text-align:left}#leg td.num{font-family:var(--mono)}
+#leg tr.apertura td{background:#f7f9fc;font-style:italic;color:var(--muted)}
+#leg .msg{padding:22px;text-align:center;color:var(--muted)}#leg .msg.err{color:var(--bad)}
+#leg .aviso{background:var(--blue-soft);border:0;border-radius:10px;padding:10px 14px;font-size:13px;color:var(--navy);margin:12px 14px}
+#leg .lote-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #edf0f4}
+#leg .lote-n{font-weight:600}#leg .lote-d{font-size:12px;color:var(--muted)}#leg .lote-t{font-family:var(--mono);font-weight:700;color:var(--navy)}
 @media(max-width:640px){.ttl small{display:none}.who{width:100%}.chip{flex:1}main{padding:12px 12px 90px}}
 </style>
 </head>
@@ -306,6 +330,7 @@ async function entrar(pin){
   finally{$('bLogin').disabled=false;}
 }
 function salir(){
+  if(window.legReiniciar)legReiniciar();
   const pend=cola.filter(x=>R.S&&x.autor===R.S.cedula&&x.st==='pend').length;
   if(pend&&!confirm('Hay '+pend+' cambio(s) sin enviar. Quedan guardados en este equipo y se enviarán cuando vuelva a entrar. ¿Salir?'))return;
   ssSet(SS_SES,null);location.reload();
@@ -396,6 +421,7 @@ function tabs(){
 /* ══ Render ═════════════════════════════════════════════════════ */
 function render(){
   if(!R.S||!R.D)return;
+  if(window.legGuardar)legGuardar();
   pintarSync();
   // aviso de datos atrasados
   const um=R.D.ciclo.ultima_marcacion||R.D.ciclo.to;
@@ -561,15 +587,12 @@ function vFicha(){
   const p=gente(R.dep).find(x=>x.n===R.fic);if(!p){R.fic=null;return vPersonal();}
   const P=R.pers[norm(p.jn||p.n)];
   if(P===undefined){persona(p.jn||p.n).then(render);}
-  const ft=[['asi','Asistencia'],['he','Horas extras'],['via','Alimentación y transporte'],['txt','Tiempo compensatorio'],['vac','Vacaciones'],['nov','Novedades']];
+  const ft=[['asi','Asistencia'],['he','Horas extras'],['via','Alimentación y transporte'],['txt','Tiempo compensatorio'],['vac','Vacaciones'],['inc','Incidencias']];
   let cuerpo='';
   if(R.ft==='asi')cuerpo=fAsistencia(p);
   else if(R.ft==='he')cuerpo=fHE(p,P);
   else if(R.ft==='via')cuerpo=fViaticos(p);
-  else if(P===undefined)cuerpo='<div class="empty"><span class="spin"></span> Leyendo…</div>';
-  else if(R.ft==='txt')cuerpo=fTxt(P);
-  else if(R.ft==='vac')cuerpo=fVac(P);
-  else cuerpo=fNov(p,P);
+  else{cuerpo='<div id="legSlot"></div>';const e=p.jn||p.n,f=R.ft;Promise.resolve().then(()=>legMontar(e,f));}
   return '<div class="card"><div class="fhead"><div><button class="btn ghost sm" type="button" id="volver">← Volver</button></div>'+
     '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><small>'+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small></div>'+
     '<div class="ft">'+ft.map(t=>'<button type="button" data-ft="'+t[0]+'" class="'+(R.ft===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+cuerpo+'</div>';
@@ -619,30 +642,6 @@ function fViaticos(p){
   r.dias.map(d=>'<tr><td class="m">'+fds(d.fecha)+'</td><td>'+dia(d.fecha)+'</td><td class="m">'+hora(d.entrada)+'</td><td class="m">'+hora(d.salida)+'</td><td class="r m">'+B(d.alimentacion)+'</td><td class="r m">'+B(d.transporte)+'</td><td class="r m">'+B(d.total_dia)+'</td></tr>').join('')+
   '</tbody><tfoot><tr><td colspan="4">Total del ciclo</td><td class="r m">'+B(r.subtotales.alimentacion)+'</td><td class="r m">'+B(r.subtotales.transporte)+'</td><td class="r m">'+B(r.total)+'</td></tr></tfoot></table>';
 }
-function fTxt(P){
-  const T=P&&P.txt;if(!T||!T.ok)return '<div class="empty">'+esc((T&&T.error)||'Sin registro de tiempo compensatorio publicado.')+'</div>';
-  const mv=(T.movimientos||[]).slice(-10).reverse();
-  return '<div class="kpis" style="padding:12px 14px 0"><div class="k"><small>Saldo</small><b>'+esc(T.saldo_actual_hhmm||'—')+'</b><span>'+(T.sobregiro?'sobregiro':'disponible')+'</span></div><div class="k"><small>Generado</small><b>'+esc(T.total_generado_hhmm||'—')+'</b></div><div class="k"><small>Tomado</small><b>'+esc(T.total_tomado_hhmm||'—')+'</b></div></div>'+
-  '<table><thead><tr><th>Período</th><th>Tipo</th><th class="r">Generado</th><th class="r">Tomado</th><th class="r">Acumulado</th><th>Observación</th></tr></thead><tbody>'+
-  mv.map(m=>'<tr><td>'+esc(m.periodo||fds(m.fecha))+'</td><td>'+esc(m.tipo==='CICLO'?'Ciclo':titulo(m.tipo||''))+'</td><td class="r m">'+esc(m.generado_hhmm||'—')+'</td><td class="r m">'+esc(m.tomado_hhmm||'—')+'</td><td class="r m">'+esc(m.acumulado_hhmm||'—')+'</td><td>'+esc(m.observaciones||'')+'</td></tr>').join('')+'</tbody></table>';
-}
-function fVac(P){
-  const V=P&&P.vacaciones;if(!V||!V.ok)return '<div class="empty">Sin resoluciones de vacaciones publicadas.</div>';
-  return '<div class="kpis" style="padding:12px 14px 0"><div class="k"><small>Disponibles</small><b>'+(V.total_disponibles||0)+'</b><span>días</span></div><div class="k"><small>Tomados</small><b>'+(V.total_tomados||0)+'</b></div><div class="k"><small>Otorgados</small><b>'+(V.total_otorgados||0)+'</b></div></div>'+
-  '<table><thead><tr><th>Resolución</th><th>Año</th><th class="r">Otorgados</th><th class="r">Consumidos</th><th class="r">Disponibles</th></tr></thead><tbody>'+
-  (V.resoluciones||[]).map(r=>'<tr><td class="m">'+esc(r.num)+'</td><td>'+esc(r.anio)+'</td><td class="r m">'+r.otorgados+'</td><td class="r m">'+r.consumidos+'</td><td class="r m">'+r.disponibles+'</td></tr>').join('')+'</tbody></table>'+
-  ((V.periodos||[]).length?'<table><thead><tr><th>Período tomado</th><th class="r">Días</th><th>Nota</th></tr></thead><tbody>'+V.periodos.slice(-8).reverse().map(x=>'<tr><td>'+fds(x.desde)+' – '+fds(x.hasta)+'</td><td class="r m">'+(x.dias||'')+'</td><td>'+esc(x.nota||'')+'</td></tr>').join('')+'</tbody></table>':'');
-}
-function fNov(p,P){
-  const from=R.D.ciclo.from,to=R.D.ciclo.to;
-  const inc=(P&&P.incidencias&&P.incidencias.incidencias||[]).filter(i=>i.fecha>=from&&i.fecha<=to);
-  const v3=R.nov.filter(n=>norm(n.nombre)===norm(p.n));
-  const fil=v3.map(n=>({f:n.fecha,t:TIPO_TXT[n.tipo]||n.tipo,d:[n.detalle!==n.tipo?n.detalle:'',n.motivo].filter(Boolean).join(' · '),o:titulo(n.autor),e:n.estado}))
-    .concat(inc.map(i=>({f:i.fecha,t:i.tipo,d:i.detalle||'',o:i.origen||'',e:''}))).sort((a,b)=>b.f.localeCompare(a.f));
-  const tg={POR_AUTORIZAR:'<span class="tag t-cap">Por autorizar</span>',AUTORIZADA:'<span class="tag t-ok">Autorizada</span>',DEVUELTA:'<span class="tag t-bad">Devuelta</span>'};
-  return fil.length?'<table><thead><tr><th>Fecha</th><th>Novedad</th><th>Detalle</th><th>Origen</th><th>Estado</th></tr></thead><tbody>'+fil.map(x=>'<tr><td class="m">'+fds(x.f)+'</td><td>'+esc(x.t)+'</td><td>'+esc(x.d)+'</td><td>'+esc(x.o)+'</td><td>'+(tg[x.e]||'')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">Sin novedades en el ciclo.</div>';
-}
-
 /* ── Cierre del ciclo ── */
 function vCierre(){
   if(!R.dep)return sinDep();
@@ -876,6 +875,1107 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
     jget('rh_index.json').then(ix=>R.idx=ix).catch(()=>{});
   }
 })();
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════════
+   Secciones del panel actual, tal cual: Tiempo compensatorio (con
+   Art. 18), Vacaciones e Incidencias. Mismo código, mismos botones y
+   mismas acciones del servidor. Leen el JSON publicado de la persona;
+   al registrar, el servidor devuelve la persona actualizada.
+   El PIN es el mismo con el que se entró al panel.
+   ══════════════════════════════════════════════════════════════════ */
+var EMP_ACTUAL='', ULTIMA=null;
+window.ADMIN={activo:false,pin:''};
+function adminPin(){ if(R.pin){ window.ADMIN={activo:true,pin:R.pin}; return R.pin; } alert('Entre con su PIN para registrar o ajustar.'); return null; }
+function avisarPublicar(){ toast('Registro guardado.'); }
+function limpiarDetalle(t){ return String(t||'').replace(/\w{3}\s+\w{3}\s+\d{1,2}\s+\d{4}\s+(\d{1,2}:\d{2}):\d{2}[^·]*/g,'$1'); }
+const fFecha = ymd => { const p=String(ymd||'').split('-'); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:ymd; };
+async function generarDocumento(){ toast('Use los botones de PDF o Excel de esta sección.'); }
+
+async function cargarTxt(emp, fresco, silencioso){
+  const cont=document.getElementById('res-txt');
+  if(!silencioso){
+    cont.innerHTML='<div class="panel"><div class="msg"><span class="spin"></span> Reconstruyendo el registro desde el biométrico…</div></div>';
+  }
+  try{
+    const url=`${GAS}?action=txt_libro&token=${TOKEN}&employee=${encodeURIComponent(emp)}${fresco?'&nocache=1':''}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(!d||!d.ok){ cont.innerHTML=`<div class="panel"><div class="msg err">${(d&&d.error)||'No se pudo reconstruir el registro.'}</div></div>`; return; }
+    window.__txtData = d;   // guardado para re-render local (toggle de modo sin refetch)
+    cont.innerHTML=pintarTxt(d);
+  }catch(e){
+    if(!silencioso) cont.innerHTML='<div class="panel"><div class="msg err">Error de conexión. Intenta de nuevo.</div></div>';
+  }
+}
+
+function pintarTxt(d){
+  const movs=d.movimientos||[];
+
+  // Estado del modo ajuste (por render)
+  window.__txtModo = window.__txtModo || {activo:false, habilitado:false};
+  const M = window.__txtModo;
+
+  const alertaSobregiro = d.sobregiro
+    ? `<div class="aviso" style="background:var(--bad-bg);border-color:#fca5a5;color:var(--bad)">
+         El saldo está sobregirado: se ha tomado más tiempo del acumulado. Requiere revisión.
+       </div>` : '';
+
+  const avisoSinConfig = d.sin_config_txt
+    ? `<div class="aviso" style="background:var(--warn-bg);border-color:#fcd34d;color:var(--warn)">
+         Este colaborador no tiene configuración de tiempo compensatorio en el catálogo
+         (CALC_HE_TXT_BEN), por eso el generado aparece en cero aunque tenga horas extra.
+         Regístralo en el catálogo para que el sistema calcule su tiempo.
+       </div>` : '';
+
+  // KPIs: un saldo protagonista, sin realidades en tensión
+  const kpis = `
+  <div class="kpis">
+    <div class="kpi" style="border:2px solid var(--blue)">
+      <div class="kpi-l">Saldo disponible</div>
+      <div class="kpi-v" style="${d.sobregiro?'color:var(--bad)':'color:var(--blue)'}">${d.saldo_actual_hhmm||'00:00'}</div>
+      <div class="kpi-s">tiempo compensatorio a favor</div></div>
+    <div class="kpi"><div class="kpi-l">Generado</div><div class="kpi-v">${d.total_generado_hhmm||'00:00'}</div>
+      <div class="kpi-s">acumulado del período</div></div>
+    <div class="kpi"><div class="kpi-l">Tomado</div><div class="kpi-v">${d.total_tomado_hhmm||'00:00'}</div>
+      <div class="kpi-s">usos registrados</div></div>
+    <div class="kpi"><div class="kpi-l">Horas extra pagadas</div><div class="kpi-v">${d.he_pagadas_hhmm||'00:00'}</div>
+      <div class="kpi-s">B/. ${Number(d.he_monto_usd||0).toFixed(2)} · bolsón aparte</div></div>
+  </div>`;
+
+  // Formulario de registro de uso (evento con fecha)
+  const hoy = new Date().toISOString().slice(0,10);
+  const formUso = `
+  <div class="panel">
+    <div class="panel-h">
+      <div><div class="panel-t">Registrar uso de tiempo</div>
+        <div class="kpi-s">El colaborador usa horas de su saldo · se registra cada uso con su fecha</div></div>
+      <span id="txt-saldochip" style="font-family:var(--mono);font-weight:700;padding:5px 12px;border-radius:6px;background:var(--good-bg);color:var(--good)">Saldo: ${d.saldo_actual_hhmm||'00:00'}</span>
+    </div>
+    <div class="row" style="align-items:flex-end;padding:16px 18px;gap:16px">
+      <div class="fld" style="flex:0 0 auto"><label for="txt-fecha">Fecha de uso</label>
+        <input type="date" id="txt-fecha" value="${hoy}" style="min-width:150px"></div>
+      <div class="fld" style="flex:0 0 auto"><label for="txt-horas">Horas</label>
+        <input type="number" id="txt-horas" min="0.5" step="0.5" value="1" style="width:100px"></div>
+      <div class="fld" style="flex:1 1 auto;min-width:220px"><label for="txt-nota">Nota (opcional)</label>
+        <input type="text" id="txt-nota" placeholder="Motivo / referencia" style="width:100%"></div>
+      <div class="fld" style="flex:0 0 auto"><label style="visibility:hidden">Acción</label>
+        <button class="btn btn-main" style="height:38px" onclick="txtRegistrarUso(this)">Registrar uso</button></div>
+    </div>
+    <div style="padding:0 18px 16px">
+      <div class="aviso">
+        El tiempo compensatorio se usa dentro de la jornada regular. Se consume
+        el saldo más antiguo vigente primero (como las vacaciones).
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid #bfd4ee;font-size:11.5px">
+          <strong>Artículo 100 · Uso del tiempo compensatorio (RIP 2026):</strong>
+          «El tiempo compensatorio acumulado por el servidor público deberá ser
+          utilizado dentro de su jornada regular de trabajo, y durante el mismo
+          año fiscal en que se haya generado. De manera excepcional, únicamente
+          podrá trasladarse a la vigencia fiscal siguiente el tiempo extraordinario
+          acumulado durante el último trimestre del año fiscal; en estos casos,
+          deberá utilizarse dentro de los tres (3) primeros meses del nuevo año
+          fiscal. La postergación deberá estar debidamente justificada por el jefe
+          inmediato y contar con la autorización del superior jerárquico.»
+          <br><span style="color:var(--muted)">
+          El sistema aplica el consumo por antigüedad (FIFO). El vencimiento por
+          año fiscal aún no descuenta del saldo: durante esta etapa de implementación
+          se muestran los saldos reales (incluidos negativos) para el corte inicial.</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  // Filas del libro
+  const chipOrigen = (o,ajustado)=>{
+    if(o==='LISTAS') return '<span class="chip" style="background:var(--warn-bg);color:var(--warn)">Listas físicas</span>';
+    if(o==='MIXTO')  return '<span class="chip" style="background:#e0e7ff;color:#3730a3">Mixto</span>';
+    return '<span class="chip" style="background:#eef2f7;color:#5b6b7d">Biométrico</span>';
+  };
+  const editable = M.activo && M.habilitado;
+  const filas=movs.map(m=>{
+    const esCiclo = m.tipo==='CICLO';
+    const _hhmm = (m.generado_hhmm||'00:00').split(':');
+    const _hh = _hhmm[0]||'0', _mm = _hhmm[1]||'0';
+    const tiempoCell = (editable && esCiclo)
+      ? `<span style="display:inline-flex;align-items:center;gap:3px;justify-content:center">
+           <input type="number" min="0" class="num" value="${parseInt(_hh,10)}" title="Horas" data-ciclo-h="${m.ciclo}"
+             style="width:52px;text-align:center;font-family:var(--mono);border:1px solid var(--blue);border-radius:5px;padding:5px 4px;background:#fffdf5"
+             onchange="txtSetTiempoHM('${m.ciclo}','h',this.value)">
+           <span style="color:var(--muted);font-family:var(--mono)">:</span>
+           <input type="number" min="0" max="59" class="num" value="${parseInt(_mm,10)}" title="Minutos" data-ciclo-m="${m.ciclo}"
+             style="width:52px;text-align:center;font-family:var(--mono);border:1px solid var(--blue);border-radius:5px;padding:5px 4px;background:#fffdf5"
+             onchange="txtSetTiempoHM('${m.ciclo}','m',this.value)">
+         </span>`
+      : `<span class="num">${m.generado_hhmm||'—'}</span>`;
+    const origenCell = (editable && esCiclo)
+      ? `<select data-ciclo-origen="${m.ciclo}" style="font-size:12px;border:1px solid var(--blue);border-radius:5px;padding:4px 6px;background:#fffdf5" onchange="txtSetOrigen('${m.ciclo}',this.value)">
+           <option value="BIO"    ${m.origen==='BIO'?'selected':''}>Biométrico</option>
+           <option value="LISTAS" ${m.origen==='LISTAS'?'selected':''}>Listas físicas</option>
+           <option value="MIXTO"  ${m.origen==='MIXTO'?'selected':''}>Mixto</option>
+         </select>`
+      : chipOrigen(m.origen, m.ajustado);
+    const accionCell = (editable && esCiclo && m.ajustado)
+      ? `<button class="btn" style="padding:3px 9px;font-size:12px" title="Volver este período al valor del biométrico" onclick="txtDeshacerAjuste('${m.ciclo}',this)">Deshacer</button>`
+      : '';
+    const capCell = (editable && esCiclo)
+      ? `<input type="number" min="0" step="0.5" value="${m.cap_pago!=null?m.cap_pago:''}" placeholder="40"
+           data-ciclo-cap="${m.ciclo}" title="Horas de este ciclo que van a pago; el resto va a tiempo compensatorio. Vacío = automático (40 h)."
+           style="width:64px;text-align:center;font-family:var(--mono);border:1px solid ${m.cap_pago!=null?'#BA7517':'var(--line)'};border-radius:6px;padding:5px 4px;background:${m.cap_pago!=null?'#FAEEDA':'#fff'}"
+           onchange="txtGuardarCap('${m.ciclo}',this.value,this)">`
+      : '';
+    return `
+    <tr class="${m.tipo==='APERTURA'?'apertura':''}" data-ciclo="${m.ciclo||''}">
+      <td class="l">${m.periodo||''}</td>
+      <td class="num">${tiempoCell}</td>
+      ${editable?`<td class="num">${capCell}</td>`:''}
+      <td class="num" style="color:${m.tomado_hhmm?'#1e7e34':'#bbb'};font-weight:${m.tomado_hhmm?'700':'400'}">${m.tomado_hhmm||'—'}</td>
+      <td class="num" style="color:${m.planificado_hhmm?'#b8860b':'#bbb'};font-weight:${m.planificado_hhmm?'700':'400'}">${m.planificado_hhmm||'—'}</td>
+      <td class="num"><strong style="color:${m.acumulado_negativo?'#c0392b':'inherit'}">${m.acumulado_hhmm||''}</strong></td>
+      <td class="l">${m.tipo==='APERTURA'?'<span class="chip" style="background:var(--warn-bg);color:var(--warn)">Listas físicas</span>':origenCell}</td>
+      ${editable?`<td style="text-align:center">${accionCell}</td>`:''}
+    </tr>`;
+  }).join('');
+
+  const cuerpoLibro = movs.length ? `
+      <table>
+        <thead><tr>
+          <th style="text-align:left">Período</th>
+          <th>Tiempo generado</th>
+          ${editable?'<th title="Horas de este ciclo que van a pago; el resto va a tiempo compensatorio. Vacío = automático (40 h).">Tope pago</th>':''}
+          <th title="Tiempo ya usado (fecha pasada)">Tomado</th>
+          <th title="Tiempo pedido por anticipado (fecha futura)">Planificado</th>
+          <th>Acumulado</th>
+          <th style="text-align:left">Origen</th>${editable?'<th style="width:100px"></th>':''}
+        </tr></thead>
+        <tbody>${filas}</tbody>
+      </table>
+      <div class="kpi-s" style="padding:8px 4px 0;display:flex;gap:16px;flex-wrap:wrap">
+        <span><span style="display:inline-block;width:10px;height:10px;background:#1e7e34;border-radius:2px;margin-right:4px"></span>Tomado (ya usado)</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:#b8860b;border-radius:2px;margin-right:4px"></span>Planificado (a futuro)</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:#c0392b;border-radius:2px;margin-right:4px"></span>Acumulado en negativo (sobregiro)</span>
+      </div>`
+    : `<div class="msg" style="padding:16px">Este colaborador no tiene movimientos de tiempo compensatorio.</div>`;
+
+  const previoActual = (d.empalme_registrado && d.empalme_horas)
+    ? `Saldo anterior registrado: <strong>${d.empalme_horas} h</strong>${d.empalme_registrado_por?' · por '+d.empalme_registrado_por:''}`
+    : 'Sin saldo anterior registrado.';
+  const barraModo = M.activo ? `
+    <div style="background:#fafbfc;border-bottom:1px solid var(--line-soft)">
+      <div class="row" style="padding:12px 18px;align-items:center;gap:12px">
+        <span class="kpi-s" style="color:var(--good);font-weight:700">
+          Ajuste habilitado — corrige el tiempo y el origen de los períodos que necesites.</span>
+        <button class="btn" onclick="txtTogglePrevio()">Registrar saldo anterior</button>
+        <button class="btn btn-main" onclick="txtGuardarAjustes(this)">Guardar y salir del modo</button>
+      </div>
+      <div id="txt-previo-form" style="display:none;padding:0 18px 14px">
+        <div class="aviso" style="margin:0 0 10px">
+          Si el colaborador tenía tiempo compensatorio acumulado <b>antes</b> de que el biométrico
+          tenga datos, regístralo aquí. Se sumará como saldo inicial. ${previoActual}
+        </div>
+        <div class="row" style="align-items:flex-end;gap:14px">
+          <div class="fld" style="flex:0 0 auto"><label for="emp-horas">Horas previas</label>
+            <input type="number" id="emp-horas" min="0" step="0.5" value="${d.empalme_horas||0}" style="width:120px"></div>
+          <div class="fld" style="flex:0 0 auto"><label for="emp-corte">Fecha de corte</label>
+            <input type="date" id="emp-corte" value="${d.empalme_fecha_corte||'2025-09-15'}" style="min-width:150px"></div>
+          <div class="fld" style="flex:1 1 auto;min-width:200px"><label for="emp-just">Justificación</label>
+            <input type="text" id="emp-just" placeholder="Origen del saldo previo" value="${(d.empalme_justificacion||'').replace(/"/g,'&quot;')}" style="width:100%"></div>
+          <div class="fld" style="flex:0 0 auto"><label style="visibility:hidden">Acción</label>
+            <button class="btn btn-main" style="height:38px" onclick="txtGuardarPrevio(this)">Guardar saldo anterior</button></div>
+        </div>
+      </div>
+    </div>` : '';
+
+  const libro = `
+  <div class="panel">
+    <div class="panel-h">
+      <div><div class="panel-t">Registro de tiempo compensatorio</div>
+        <div class="kpi-s">${d.employee||''}</div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="txtToggleModo()">${M.activo?'Cerrar ajuste':'Ajustar períodos'}</button>
+        <button class="btn" onclick="imprimirTxt(this)">Generar PDF</button>
+        <button class="btn" onclick="imprimirTxtExcel(this)">Generar Excel</button>
+      </div>
+    </div>
+    ${barraModo}
+    <div class="aviso">
+      Cada período muestra el <b>tiempo generado</b> a partir de los registros. Si tu
+      <b>lista de asistencia física</b> indica un valor distinto, entra en <b>“Ajustar períodos”</b>
+      y corrígelo. El tiempo usado se descuenta del <b>período más antiguo con saldo</b> (primero en
+      entrar, primero en salir), igual que las vacaciones: por eso el <b>tomado</b> y el
+      <b>planificado</b> aparecen en los períodos viejos, no en la fecha en que se usó.
+    </div>
+    <div style="padding:0">${cuerpoLibro}</div>
+  </div>
+  <div class="kpi-s" style="padding:0 4px 14px">
+    El acumulado arrastra el saldo período a período. El tiempo compensatorio es distinto de las horas extra pagadas.
+  </div>`;
+
+  // Historial de usos
+  const usos=(d.usos_detalle||d.usos||[]);
+  const filasUsos = usos.length ? usos.slice().sort((a,b)=>String(a.fecha_uso||a.fecha).localeCompare(String(b.fecha_uso||b.fecha))).map(u=>{
+    const esPlan = u.estado==='PLANIFICADO';
+    const chip = esPlan
+      ? '<span class="chip" style="background:#fdf3d7;color:#b8860b">Planificado</span>'
+      : '<span class="chip" style="background:#e3f4e8;color:#1e7e34">Tomado</span>';
+    return `
+    <tr style="background:${esPlan?'#fffdf5':'transparent'}">
+      <td class="num">${(u.fecha_uso||u.fecha||'').slice(0,10)}</td>
+      <td class="num">${Number(u.horas_usadas||u.horas||0).toFixed(1)}</td>
+      <td>${chip}</td>
+      <td class="l" style="font-size:12px">${u.periodo||'—'}</td>
+      <td class="l" style="font-size:12px">${u.nota||''}</td>
+      <td class="l" style="font-size:12px">${u.aprobado_por||u.por||''}</td>
+      <td><button class="btn" style="padding:3px 9px;font-size:12px" onclick="txtEliminarUso('${(u.seq_num||u.seq||'')}',this)">✕</button></td>
+    </tr>`;
+  }).join('')
+    : '<tr><td colspan="7" style="color:#999;padding:16px">Sin usos registrados en el período.</td></tr>';
+
+  const historial = `
+  <div class="panel">
+    <div class="panel-h"><div class="panel-t">Historial de usos</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="kpi-s">cada uso individual, con su trazabilidad</span>
+        <button class="btn btn-main" onclick="imprimirTxt(this)">Comprobante para el colaborador</button>
+      </div></div>
+    <div style="padding:0"><table>
+      <thead><tr><th>Fecha de uso</th><th>Horas</th><th>Estado</th><th style="text-align:left">Aplicado al período</th><th style="text-align:left">Nota</th><th style="text-align:left">Registró</th><th></th></tr></thead>
+      <tbody>${filasUsos}</tbody>
+    </table></div>
+  </div>`;
+
+  return `${alertaSobregiro}${avisoSinConfig}${kpis}${formUso}${libro}${historial}`;
+}
+
+// ── Acciones Tema B ──
+// Guarda los datos del último libro para re-render local sin refetch
+window.__txtData = null;
+function txtRerender(){
+  if(!window.__txtData) return;
+  document.getElementById('res-txt').innerHTML = pintarTxt(window.__txtData);
+}
+function txtToggleModo(){
+  // Requiere modo administrativo para ajustar
+  const M=window.__txtModo||(window.__txtModo={activo:false,habilitado:false});
+  if(!M.activo){
+    if(!(window.ADMIN&&window.ADMIN.activo)){
+      alert('Activa el "Modo administrativo" (arriba a la derecha) para ajustar períodos.');
+      return;
+    }
+    M.activo=true; M.habilitado=true;   // ya está autenticado por el modo admin
+  } else {
+    M.activo=false; M.habilitado=false;
+  }
+  txtRerender();   // re-render LOCAL, sin ir al backend (sin fricción)
+}
+function txtHabilitarAjuste(){ window.__txtModo.habilitado=true; txtRerender(); }
+window.__txtAjustes = {};
+function txtSetTiempo(ciclo,val){ (window.__txtAjustes[ciclo]=window.__txtAjustes[ciclo]||{}).tiempo=val; }
+// Arma el HH:MM a partir de dos campos (horas y minutos). Preserva el otro campo
+// leyéndolo del ajuste en curso o del dato original del período.
+function txtSetTiempoHM(ciclo,cual,val){
+  const aj = (window.__txtAjustes[ciclo]=window.__txtAjustes[ciclo]||{});
+  // Punto de partida: lo ya editado, o el valor original del período.
+  let base = aj.tiempo;
+  if(!base){
+    const orig = (window.__txtData && window.__txtData.movimientos || []).find(m=>m.ciclo===ciclo);
+    base = (orig && orig.generado_hhmm) || '00:00';
+  }
+  const p = base.split(':');
+  let h = parseInt(p[0]||'0',10)||0, m = parseInt(p[1]||'0',10)||0;
+  if(cual==='h') h = Math.max(0, parseInt(val,10)||0);
+  if(cual==='m') m = Math.min(59, Math.max(0, parseInt(val,10)||0));
+  aj.tiempo = String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+}
+function txtSetOrigen(ciclo,val){ (window.__txtAjustes[ciclo]=window.__txtAjustes[ciclo]||{}).origen=val; }
+async function txtGuardarCap(ciclo,valor,inp){
+  const pin=adminPin(); if(!pin) return;
+  const horas=String(valor||'').trim();   // vacío = restablecer a automático
+  try{
+    const url=`${GAS}?action=txt_cap_guardar&token=${TOKEN}`+
+      `&employee=${encodeURIComponent(EMP_ACTUAL)}&ciclo=${encodeURIComponent(ciclo)}`+
+      `&horas=${encodeURIComponent(horas)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(d&&d.ok){
+      // Reflejar visualmente si quedó partido (ámbar) o automático (normal).
+      if(inp){
+        const partido = horas!=='';
+        inp.style.borderColor = partido?'#BA7517':'var(--line)';
+        inp.style.background = partido?'#FAEEDA':'#fff';
+      }
+      // Recalcular el libro (fresco) para ver el nuevo T.C. del ciclo.
+      cargarTxt(EMP_ACTUAL,true,true); avisarPublicar();
+    } else { alert((d&&d.error)||'No se pudo guardar la partición.'); }
+  }catch(e){ alert('Error de conexión.'); }
+}
+
+async function txtDeshacerAjuste(ciclo,btn){
+  const pin=adminPin(); if(!pin) return;
+  if(!confirm('¿Deshacer el ajuste de este período? Volverá al valor del biométrico.')) return;
+  const t=btn.textContent; btn.disabled=true; btn.textContent='…';
+  try{
+    const url=`${GAS}?action=txt_ajuste_eliminar&token=${TOKEN}`
+      +`&employee=${encodeURIComponent(EMP_ACTUAL)}&ciclo=${encodeURIComponent(ciclo)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo deshacer.'); btn.disabled=false; btn.textContent=t; return; }
+    if(window.__txtAjustes) delete window.__txtAjustes[ciclo];
+    avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true);
+  }catch(e){ alert('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
+}
+async function txtGuardarAjustes(btn){
+  const pin=adminPin(); if(!pin) return;
+  // Recolectar los ajustes DIRECTAMENTE de los inputs en pantalla, sin depender
+  // de que el onchange se haya disparado. Se guarda un período solo si su tiempo
+  // u origen cambió respecto al valor original mostrado.
+  const cambios=[];
+  document.querySelectorAll('[data-ciclo-h]').forEach(function(hEl){
+    const ciclo=hEl.getAttribute('data-ciclo-h');
+    const mEl=document.querySelector(`[data-ciclo-m="${ciclo}"]`);
+    const selEl=document.querySelector(`[data-ciclo-origen="${ciclo}"]`);
+    const h=Math.max(0, parseInt(hEl.value,10)||0);
+    const mm=Math.min(59, Math.max(0, parseInt(mEl?mEl.value:0,10)||0));
+    const tiempo=String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+    const origen=selEl?selEl.value:'BIO';
+    // Valor original de este período (para saber si cambió).
+    const orig=(window.__txtData && window.__txtData.movimientos || []).find(m=>m.ciclo===ciclo);
+    const tiempoOrig=(orig && orig.generado_hhmm)||'00:00';
+    const origenOrig=(orig && orig.origen)||'BIO';
+    if(tiempo!==tiempoOrig || origen!==origenOrig){
+      cambios.push({ciclo,tiempo,origen});
+    }
+  });
+  if(!cambios.length){
+    // Diagnóstico: mostrar qué se leyó de los inputs para entender por qué no detectó cambios.
+    let diag='No se detectaron cambios. Lo que leí de la pantalla:\n\n';
+    document.querySelectorAll('[data-ciclo-h]').forEach(function(hEl){
+      const ciclo=hEl.getAttribute('data-ciclo-h');
+      const mEl=document.querySelector(`[data-ciclo-m="${ciclo}"]`);
+      const orig=(window.__txtData && window.__txtData.movimientos || []).find(m=>m.ciclo===ciclo);
+      diag+=`${(orig&&orig.periodo)||ciclo}: pantalla=${hEl.value}:${mEl?mEl.value:'?'} | original=${(orig&&orig.generado_hhmm)||'?'}\n`;
+    });
+    alert(diag);
+    window.__txtModo={activo:false,habilitado:false}; window.__txtAjustes={}; txtRerender(); return;
+  }
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
+  try{
+    for(const c of cambios){
+      const url=`${GAS}?action=txt_ajuste_guardar&token=${TOKEN}`
+        +`&employee=${encodeURIComponent(EMP_ACTUAL)}&ciclo=${encodeURIComponent(c.ciclo)}`
+        +`&tiempo=${encodeURIComponent(c.tiempo)}&origen=${encodeURIComponent(c.origen)}`
+        +`&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+      const r=await fetch(url); const d=await r.json();
+      if(!d||!d.ok){ alert((d&&d.error)||'No se pudo guardar el ajuste del período '+c.ciclo); btn.disabled=false; btn.textContent=t; return; }
+    }
+    window.__txtAjustes={}; window.__txtModo={activo:false,habilitado:false};
+    avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true);
+  }catch(e){ alert('Error de conexión al guardar.'); btn.disabled=false; btn.textContent=t; }
+}
+async function txtRegistrarUso(btn){
+  const pin=adminPin(); if(!pin) return;
+  const f=document.getElementById('txt-fecha').value;
+  const h=parseFloat(document.getElementById('txt-horas').value||0);
+  const nota=document.getElementById('txt-nota').value||'';
+  if(!f||!h){ alert('Falta fecha u horas.'); return; }
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Registrando…';
+  try{
+    let url=`${GAS}?action=txt_uso_registrar&token=${TOKEN}`
+      +`&employee=${encodeURIComponent(EMP_ACTUAL)}&fecha_uso=${encodeURIComponent(f)}`
+      +`&horas=${encodeURIComponent(h)}&nota=${encodeURIComponent(nota)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    let r=await fetch(url); let d=await r.json();
+    if(d&&d.sobregiro){
+      if(confirm((d.error||'Excede el saldo.')+'\n¿Registrar de todos modos?')){
+        url+='&forzar=SI'; r=await fetch(url); d=await r.json();
+      } else { btn.disabled=false; btn.textContent=t; return; }
+    }
+    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo registrar el uso.'); btn.disabled=false; btn.textContent=t; return; }
+    avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true);
+  }catch(e){ alert('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
+}
+async function txtEliminarUso(seq,btn){
+  const pin=adminPin(); if(!pin) return;
+  if(!seq){ alert('Este uso no tiene identificador; elimínalo desde la hoja.'); return; }
+  if(!confirm('¿Eliminar este uso de tiempo?')) return;
+  try{
+    const url=`${GAS}?action=txt_uso_eliminar&token=${TOKEN}`
+      +`&employee=${encodeURIComponent(EMP_ACTUAL)}&seq_num=${encodeURIComponent(seq)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo eliminar.'); return; }
+    avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true);
+  }catch(e){ alert('Error de conexión.'); }
+}
+async function imprimirTxtExcel(btn){
+  if(!EMP_ACTUAL) return;
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Generando…';
+  const url=`${GAS}?action=txt_excel&token=${TOKEN}&employee=${encodeURIComponent(EMP_ACTUAL)}&_=${Date.now()}`;
+  await generarDocumento(url, 'Generando Excel de tiempo compensatorio…');
+  btn.disabled=false; btn.textContent=t;
+}
+
+
+async function imprimirTxt(btn){
+  if(!EMP_ACTUAL) return;
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Generando…';
+  const url=`${GAS}?action=txt_pdf&token=${TOKEN}&employee=${encodeURIComponent(EMP_ACTUAL)}&_=${Date.now()}`;
+  await generarDocumento(url, 'Generando registro de tiempo compensatorio…');
+  btn.disabled=false; btn.textContent=t;
+}
+
+function txtTogglePrevio(){
+  const f=document.getElementById('txt-previo-form');
+  if(f) f.style.display = (f.style.display==='none') ? '' : 'none';
+}
+async function txtGuardarPrevio(btn){
+  const pin=adminPin(); if(!pin) return;
+  const horas=document.getElementById('emp-horas').value||0;
+  const corte=document.getElementById('emp-corte').value||'2025-09-15';
+  const just=document.getElementById('emp-just').value||'';
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
+  try{
+    const url=`${GAS}?action=empalme_guardar&token=${TOKEN}`+
+      `&employee=${encodeURIComponent(EMP_ACTUAL)}&horas=${horas}&fecha_corte=${corte}`+
+      `&justificacion=${encodeURIComponent(just)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(d&&d.ok){ avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true); }
+    else{ alert((d&&d.error)||'No se pudo guardar el saldo anterior.'); btn.disabled=false; btn.textContent=t; }
+  }catch(e){ alert('Error de conexión al guardar.'); btn.disabled=false; btn.textContent=t; }
+}
+
+async function guardarEmpalme(btn){
+  if(!EMP_ACTUAL) return;
+  const horas=document.getElementById('emp-horas').value||0;
+  const corte=document.getElementById('emp-corte').value||'2025-09-15';
+  const just=document.getElementById('emp-just').value||'';
+  const pin=document.getElementById('emp-pin').value||'';
+  if(pin.length!==4){ alert('Ingresa tu PIN de 4 dígitos para autorizar.'); return; }
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
+  try{
+    const url=`${GAS}?action=empalme_guardar&token=${TOKEN}`+
+      `&employee=${encodeURIComponent(EMP_ACTUAL)}&horas=${horas}&fecha_corte=${corte}`+
+      `&justificacion=${encodeURIComponent(just)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(d&&d.ok){ cargarTxt(EMP_ACTUAL); }
+    else{ alert((d&&d.error)||'No se pudo guardar el empalme.'); }
+  }catch(e){ alert('Error de conexión al guardar.'); }
+  btn.disabled=false; btn.textContent=t;
+}
+
+/* ── Artículo 18: permisos anuales (bolsón editable) ── */
+
+async function cargarArt18(emp){
+  EMP_ACTUAL = emp;
+  const cont=document.getElementById('res-art18');
+  cont.innerHTML='<div class="panel"><div class="msg"><span class="spin"></span> Cargando permisos…</div></div>';
+  try{
+    const url=`${GAS}?action=art18&token=${TOKEN}&employee=${encodeURIComponent(emp)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(!d||!d.ok){ cont.innerHTML=`<div class="panel"><div class="msg err">${(d&&d.error)||'No se pudieron cargar los permisos.'}</div></div>`; return; }
+    cont.innerHTML=pintarArt18(d);
+  }catch(e){
+    cont.innerHTML='<div class="panel"><div class="msg err">Error de conexión al cargar los permisos.</div></div>';
+  }
+}
+
+function pintarArt18(d){
+  const hoy=new Date().toISOString().slice(0,10);
+  const bloques=(d.bloques||[]).map(b=>{
+    const permisos=(b.permisos||[]).map(x=>`
+      <div class="lote-item">
+        <div>
+          <div class="lote-n">${x.horas} h · ${fFecha(x.fecha)}</div>
+          <div class="lote-d">${x.autorizado_por?'Autorizó: '+x.autorizado_por:''}${x.nota?' · '+x.nota:''}</div>
+        </div>
+        <button class="btn btn-2" style="padding:5px 12px;font-size:12px"
+          onclick="eliminarArt18('${x.id}')">Eliminar</button>
+      </div>`).join('') ||
+      '<div class="msg" style="padding:14px">Sin permisos registrados en este cuatrimestre.</div>';
+
+    const color = b.excedido ? 'var(--bad)' : (b.horas_restantes===0 ? 'var(--warn)' : 'var(--ok)');
+    return `
+    <div class="panel">
+      <div class="panel-h">
+        <div>
+          <div class="panel-t">${b.etiqueta}${b.es_actual?' · vigente':''}</div>
+          <div class="kpi-s">${fFecha(b.desde)} a ${fFecha(b.hasta)}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-family:var(--mono);font-size:20px;font-weight:700;color:${color}">
+            ${b.horas_restantes} h</div>
+          <div class="kpi-s">de ${b.horas_disponibles} h disponibles</div>
+        </div>
+      </div>
+      <div>${permisos}</div>
+      ${b.excedido?'<div class="aviso" style="background:var(--bad-bg);border-color:#fca5a5;color:var(--bad);margin:12px">Se excedió el límite de 8 horas de este cuatrimestre.</div>':''}
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="panel">
+    <div class="panel-h">
+      <div><div class="panel-t">Artículo 18 · Permisos anuales</div>
+        <div class="kpi-s">Hasta 8 horas cada 4 meses · 3 permisos al año</div></div>
+    </div>
+    <div class="panel-b">
+      <div class="aviso">
+        Este es un bolsón aparte del tiempo compensatorio: son permisos que autoriza
+        el jefe inmediato, no horas generadas.
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid #bfd4ee;font-size:11.5px">
+          <strong>Artículo 18 · Permisos anuales (RIP 2026):</strong>
+          «Los jefes inmediatos podrán conceder permisos hasta por ocho (8) horas,
+          cada cuatro (4) meses al año, a sus subalternos.»
+          El reglamento añade: «En lo sucesivo serán 3 permisos en el año» y
+          «por la aplicación de la ley en el tiempo, la periodicidad de los 4 meses
+          inicia en mayo de 2026».
+          <br><span style="color:var(--muted)">
+          Sobre esa base, el sistema cuenta los cuatrimestres así: mayo–agosto,
+          septiembre–diciembre y enero–abril. El reglamento fija el inicio en mayo
+          pero no enumera los bloques; si la aplicación institucional difiere,
+          debe ajustarse.</span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="fld">
+          <label for="a18-fecha">Fecha del permiso</label>
+          <input type="date" id="a18-fecha" value="${hoy}">
+        </div>
+        <div class="fld">
+          <label for="a18-horas">Horas</label>
+          <input type="number" id="a18-horas" min="0.5" max="8" step="0.5" value="8"
+                 style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;
+                        font-family:inherit;font-size:13.5px;width:110px">
+        </div>
+        <div class="fld grow">
+          <label for="a18-nota">Observación</label>
+          <input type="text" id="a18-nota" placeholder="Opcional"
+                 style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;
+                        font-family:inherit;font-size:13.5px;width:100%">
+        </div>
+        <button class="btn btn-main" onclick="registrarArt18(this)">Registrar permiso</button>
+      </div>
+    </div>
+  </div>
+  ${bloques}`;
+}
+
+async function registrarArt18(btn){
+  if(!EMP_ACTUAL) return;
+  const fecha=document.getElementById('a18-fecha').value;
+  const horas=document.getElementById('a18-horas').value;
+  const pin=adminPin(); if(!pin) return;
+  const nota=document.getElementById('a18-nota').value||'';
+  if(!fecha||!horas){ alert('Indica la fecha y las horas del permiso.'); return; }
+
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
+  try{
+    const url=`${GAS}?action=art18_registrar&token=${TOKEN}`+
+      `&employee=${encodeURIComponent(EMP_ACTUAL)}&fecha=${fecha}&horas=${horas}`+
+      `&pin=${encodeURIComponent(pin)}&nota=${encodeURIComponent(nota)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(d&&d.ok){ cargarArt18(EMP_ACTUAL); avisarPublicar(); }
+    else{ alert((d&&d.error)||'No se pudo registrar el permiso.'); }
+  }catch(e){ alert('Error de conexión al registrar.'); }
+  btn.disabled=false; btn.textContent=t;
+}
+
+async function eliminarArt18(id){
+  const pin=adminPin(); if(!pin) return;
+  try{
+    const url=`${GAS}?action=art18_eliminar&token=${TOKEN}&id=${encodeURIComponent(id)}`+
+              `&employee=${encodeURIComponent(EMP_ACTUAL)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(d&&d.ok){ cargarArt18(EMP_ACTUAL); avisarPublicar(); }
+    else{ alert((d&&d.error)||'No se pudo eliminar.'); }
+  }catch(e){ alert('Error de conexión al eliminar.'); }
+}
+
+/* ── Vacaciones: resoluciones con orden FIFO ── */
+async function cargarVacaciones(emp, fresco, silencioso){
+  const cont=document.getElementById('res-vac');
+  if(!silencioso) cont.innerHTML='<div class="panel"><div class="msg"><span class="spin"></span> Cargando resoluciones…</div></div>';
+  try{
+    const url=`${GAS}?action=vacaciones&token=${TOKEN}&employee=${encodeURIComponent(emp)}${fresco?'&nocache=1':''}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(!d||!d.ok){ cont.innerHTML=`<div class="panel"><div class="msg err">${(d&&d.error)||'No se pudieron cargar las vacaciones.'}</div></div>`; return; }
+    cont.innerHTML=pintarVacaciones(d);
+  }catch(e){
+    cont.innerHTML='<div class="panel"><div class="msg err">Error de conexión.</div></div>';
+  }
+}
+
+function pintarVacaciones(d){
+  const res=d.resoluciones||[];
+  const sinRes = !res.length;
+
+  const filas=res.map(r=>{
+    const agotada = r.disponibles<=0;
+    const esProxima = d.proxima_fifo && d.proxima_fifo.num===r.num && d.proxima_fifo.anio===r.anio;
+    return `<tr${agotada?' style="color:var(--muted)"':''}>
+      <td class="num">${r.num||'—'}</td>
+      <td class="num">${r.anio||'—'}</td>
+      <td class="num">${r.otorgados}</td>
+      <td class="num">${r.consumidos}</td>
+      <td class="num"><strong style="color:${agotada?'var(--muted)':'var(--ok)'}">${r.disponibles}</strong></td>
+      <td class="l" style="font-size:11.5px">${esProxima
+        ? '<span style="background:var(--blue-soft);color:var(--blue);padding:2px 9px;border-radius:20px;font-weight:700">Se consume primero</span>'
+        : (agotada?'Agotada':'')}</td>
+      <td>${r.consumidos>0
+        ? '<span style="font-size:11px;color:var(--muted)">en uso</span>'
+        : `<button class="btn btn-2" style="padding:4px 11px;font-size:11.5px"
+             onclick="eliminarResolucion('${r.id}')">Eliminar</button>`}</td>
+    </tr>`;
+  }).join('');
+
+  const periodos=(d.periodos||[]).map(p=>`
+    <div class="lote-item">
+      <div><div class="lote-n">${fFecha(p.desde)} al ${fFecha(p.hasta)}</div>
+        <div class="lote-d">${p.notas||''}</div></div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="lote-t">${p.dias} día(s)</div>
+        ${p.id?`<button class="btn" style="padding:3px 9px;font-size:12px" title="Deshacer este uso y devolver los días" onclick="vacDeshacerUso('${p.id}',this)">Deshacer</button>`:''}
+      </div>
+    </div>`).join('') ||
+    '<div class="msg" style="padding:16px">Sin períodos de vacaciones registrados.</div>';
+
+  const formResolucion = `
+  <div class="panel">
+    <div class="panel-h"><div class="panel-t">Registrar resolución</div>
+      <div class="kpi-s">Alta de días otorgados por resolución administrativa</div></div>
+    <div class="panel-b">
+      <div class="aviso">Una resolución registrada no se edita: es un acto administrativo.
+      Si hay un error, elimínala en la tabla de arriba y regístrala de nuevo.
+      Solo pueden eliminarse las que aún no tienen días consumidos.</div>
+      <div class="row">
+      <div class="fld"><label for="vr-num">N° resolución</label>
+        <input type="text" id="vr-num" placeholder="4736"
+          style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13.5px;width:130px"></div>
+      <div class="fld"><label for="vr-anio">Año</label>
+        <input type="number" id="vr-anio" value="${new Date().getFullYear()}" min="2000" max="2100"
+          style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13.5px;width:100px"></div>
+      <div class="fld"><label for="vr-dias">Días otorgados</label>
+        <input type="number" id="vr-dias" value="30" min="1" max="90"
+          style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13.5px;width:120px"></div>
+      <div class="fld grow"><label for="vr-nota">Observación</label>
+        <input type="text" id="vr-nota" placeholder="Opcional"
+          style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13.5px;width:100%"></div>
+      <button class="btn btn-main" onclick="guardarResolucion(this)">Registrar</button>
+      </div>
+    </div>
+  </div>`;
+
+  const formDias = `
+  <div class="panel">
+    <div class="panel-h"><div class="panel-t">Registrar días tomados</div>
+      <div class="kpi-s">Se descuentan por FIFO de la resolución más antigua</div></div>
+    <div class="panel-b"><div class="row">
+      <div class="fld"><label for="vu-res">Aplicar a</label>
+        <select id="vu-res">
+          <option value="">Automático (la más antigua)</option>
+          ${res.filter(r=>r.disponibles>0).map(r=>
+            `<option value="${r.id}">Res. ${r.num}-${r.anio} · ${r.disponibles} días</option>`).join('')}
+        </select></div>
+      <div class="fld"><label for="vu-desde">Desde</label><input type="date" id="vu-desde"></div>
+      <div class="fld"><label for="vu-hasta">Hasta</label><input type="date" id="vu-hasta"></div>
+      <div class="fld grow"><label for="vu-nota">Observación</label>
+        <input type="text" id="vu-nota" placeholder="Opcional"
+          style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13.5px;width:100%"></div>
+      <button class="btn btn-main" onclick="registrarUsoVac(this)">Registrar</button>
+    </div></div>
+  </div>`;
+
+  if(sinRes){
+    return `<div class="panel"><div class="msg">
+      Sin resoluciones registradas para ${d.employee}. Regístralas abajo.</div></div>${formResolucion}`;
+  }
+
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">Días disponibles</div>
+      <div class="kpi-v" style="color:${d.total_disponibles>0?'var(--ok)':'var(--muted)'}">${d.total_disponibles}</div>
+      <div class="kpi-s">sin vencimiento</div></div>
+    <div class="kpi"><div class="kpi-l">Días otorgados</div><div class="kpi-v">${d.total_otorgados}</div>
+      <div class="kpi-s">${res.length} resolución(es)</div></div>
+    <div class="kpi"><div class="kpi-l">Días tomados</div><div class="kpi-v">${d.total_tomados}</div>
+      <div class="kpi-s">períodos registrados</div></div>
+  </div>
+
+  ${formDias}
+
+  <div class="panel">
+    <div class="panel-h">
+      <div><div class="panel-t">Resoluciones</div>
+        <div class="kpi-s">${d.employee} · ordenadas de la más antigua a la más reciente</div></div>
+    </div>
+    <div style="padding:0">
+      <table>
+        <thead><tr><th>Resolución</th><th>Año</th><th>Otorgados</th>
+          <th>Consumidos</th><th>Disponibles</th><th style="text-align:left">Estado</th>
+          <th></th></tr></thead>
+        <tbody>${filas}</tbody>
+      </table>
+    </div>
+  </div>
+  <div class="aviso">
+    Las vacaciones son derecho adquirido: no vencen. El consumo es FIFO, es decir,
+    se agota primero la resolución más antigua. Si el colaborador pide 30 días y
+    tiene 15 de una resolución vieja, se toman esos 15 y los otros 15 de la siguiente.
+  </div>
+
+  <div class="panel">
+    <div class="panel-h"><div class="panel-t">Períodos tomados</div></div>
+    <div>${periodos}</div>
+  </div>
+  ${formResolucion}`;
+}
+
+/* ── Incidencias: ausencias, tardanzas, artículos ── */
+async function cargarIncidencias(emp,desde,hasta,fresco,silencioso){
+  const cont=document.getElementById('res-inc');
+  if(!silencioso) cont.innerHTML='<div class="panel"><div class="msg"><span class="spin"></span> Cargando incidencias…</div></div>';
+  try{
+    // Incidencias es un LOG histórico: se piden TODAS, sin filtrar por el período
+    // de arriba (ese período solo aplica a asistencia y alimentación).
+    const url=`${GAS}?action=incidencias&token=${TOKEN}&employee=${encodeURIComponent(emp)}`+
+              `${fresco?'&nocache=1':''}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(!d||!d.ok){ cont.innerHTML=`<div class="panel"><div class="msg err">${(d&&d.error)||'No se pudieron cargar las incidencias.'}</div></div>`; return; }
+    cont.innerHTML=pintarIncidencias(d);
+  }catch(e){
+    cont.innerHTML='<div class="panel"><div class="msg err">Error de conexión.</div></div>';
+  }
+}
+
+function formIncidencia(){
+  const hoy=new Date().toISOString().slice(0,10);
+  const tipos=['ausencia justificada','ausencia injustificada','tardanza',
+    'permiso art. 18','incapacidad','licencia','duelo','capacitación','comisión / viaje','otro'];
+  return `
+  <div class="panel">
+    <div class="panel-h"><div class="panel-t">Registrar incidencia</div>
+      <div class="kpi-s">Para casos que no llegaron por la app del colaborador</div></div>
+    <div class="panel-b">
+      <div class="aviso">Las tardanzas se registran solas al consultar el registro de asistencia.
+      Para justificar o detallar una, escribe la <b>misma fecha</b> del colaborador aquí con el
+      detalle y tu PIN: se actualizará la incidencia existente (no se duplica).</div>
+      <div class="row">
+        <div class="fld"><label for="ic-fecha">Fecha</label>
+          <input type="date" id="ic-fecha" value="${hoy}"></div>
+        <div class="fld"><label for="ic-tipo">Tipo</label>
+          <select id="ic-tipo">${tipos.map(t=>`<option value="${t}">${t}</option>`).join('')}</select></div>
+        <div class="fld grow"><label for="ic-nota">Detalle</label>
+          <input type="text" id="ic-nota" placeholder="Sustento o comentario"
+            style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13.5px;width:100%"></div>
+        <button class="btn btn-main" onclick="guardarIncidencia(this)">Registrar</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function pintarIncidencias(d){
+  window.__incData = d;   // guardado para exportar a Excel
+  const items=d.incidencias||[];
+  if(!items.length){
+    return `${formIncidencia()}<div class="panel"><div class="msg">
+      Sin incidencias en el historial.</div></div>`;
+  }
+
+  const capTipo=t=>{
+    const s=String(t||'').trim().toLowerCase();
+    return s ? s.charAt(0).toUpperCase()+s.slice(1) : '';
+  };
+  const colorTipo=t=>{
+    const u=String(t).toUpperCase();
+    if(u.includes('VACACION')) return '#1e7e34';           // vacaciones: verde (derecho)
+    if(u.includes('COMISI')||u.includes('VIAJE')) return '#1e7e34';  // en comisión: verde (trabajando)
+    if(u.includes('COMPENSATORIO')) return '#1e7e34';      // tiempo compensatorio: verde
+    if(u.includes('PERMISO')) return '#1e7e34';            // permiso Art.18: verde
+    if(u.includes('JUSTIFIC')) return '#1e7e34';           // ausencia justificada: verde
+    if(u.includes('MARCA INCOMPLETA')) return '#B8860B';   // aviso para auditar: ámbar
+    if(u.includes('AUSEN')) return 'var(--bad)';           // falta real: rojo
+    if(u.includes('TARDAN')) return 'var(--warn)';
+    return 'var(--blue)';
+  };
+
+  const kpis=Object.keys(d.por_tipo||{}).slice(0,4).map(k=>`
+    <div class="kpi"><div class="kpi-l">${k}</div>
+      <div class="kpi-v" style="color:${colorTipo(k)}">${d.por_tipo[k]}</div>
+      <div class="kpi-s">en total</div></div>`).join('');
+
+  const filas=items.map(x=>{
+    const esAuto=/BIO|AUTO/i.test(String(x.origen||''));
+    const btnDes = esAuto
+      ? '<span style="font-size:11px;color:#bbb" title="Detectada por el biométrico">automática</span>'
+      : `<button class="btn" style="padding:3px 9px;font-size:12px" onclick="incDeshacer('${x.fecha}',this)">Deshacer</button>`;
+    return `
+    <tr>
+      <td class="num">${fFecha(x.fecha)}</td>
+      <td class="l"><span style="color:${colorTipo(x.tipo)};font-weight:600">${capTipo(x.tipo)}</span></td>
+      <td class="l" style="font-size:12px">${limpiarDetalle(x.detalle)}</td>
+      <td class="l" style="font-size:11.5px;color:var(--muted)">${x.origen||''}</td>
+      <td style="text-align:center">${btnDes}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">Total</div><div class="kpi-v">${d.total}</div>
+      <div class="kpi-s">incidencias</div></div>
+    ${kpis}
+  </div>
+
+  ${formIncidencia()}
+
+  <div class="panel">
+    <div class="panel-h">
+      <div><div class="panel-t">Registro de incidencias</div>
+        <div class="kpi-s">${d.employee} · historial completo (todas las fechas)</div></div>
+      <button class="btn" style="padding:6px 12px;font-size:12.5px" title="Vuelve a leer las incidencias con los datos más recientes (vacaciones, permisos, etc.)" onclick="cargarIncidencias(EMP_ACTUAL,null,null,true,false)">↻ Recargar</button>
+      <button class="btn" style="padding:6px 12px;font-size:12.5px" onclick="exportarIncidenciasExcel()">Generar Excel</button>
+    </div>
+    <div style="padding:0">
+      <table>
+        <thead><tr><th>Fecha</th><th style="text-align:left">Tipo</th>
+          <th style="text-align:left">Detalle</th><th style="text-align:left">Origen</th><th style="width:100px"></th></tr></thead>
+        <tbody>${filas}</tbody>
+      </table>
+    </div>
+  </div>
+  <div class="kpi-s" style="padding:0 4px 14px">
+    Las tardanzas provienen del reloj biométrico; las ausencias y permisos, de la app
+    del colaborador o del registro de RH.
+  </div>`;
+}
+
+
+/* ── Escrituras: vacaciones e incidencias ── */
+
+async function eliminarResolucion(id){
+  const pin=adminPin(); if(!pin) return;
+  try{
+    const url=`${GAS}?action=vac_resolucion_eliminar&token=${TOKEN}`+
+      `&id=${encodeURIComponent(id)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(d&&d.ok){ cargarVacaciones(EMP_ACTUAL,true,true); avisarPublicar(); }
+    else{ alert((d&&d.error)||'No se pudo eliminar.'); }
+  }catch(e){ alert('Error de conexión.'); }
+}
+
+async function guardarResolucion(btn){
+  if(!EMP_ACTUAL) return;
+  const num=document.getElementById('vr-num').value.trim();
+  const anio=document.getElementById('vr-anio').value;
+  const dias=document.getElementById('vr-dias').value;
+  const nota=document.getElementById('vr-nota').value||'';
+  const pin=adminPin(); if(!pin) return;
+  if(!num||!anio||!dias){ alert('Completa número de resolución, año y días.'); return; }
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
+  try{
+    const url=`${GAS}?action=vac_resolucion&token=${TOKEN}`+
+      `&employee=${encodeURIComponent(EMP_ACTUAL)}&num=${encodeURIComponent(num)}`+
+      `&anio=${anio}&dias=${dias}&nota=${encodeURIComponent(nota)}`+
+      `&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(d&&d.ok){ cargarVacaciones(EMP_ACTUAL,true,true); avisarPublicar(); }
+    else{ alert((d&&d.error)||'No se pudo registrar la resolución.'); }
+  }catch(e){ alert('Error de conexión.'); }
+  btn.disabled=false; btn.textContent=t;
+}
+
+async function vacDeshacerUso(id,btn){
+  const pin=adminPin(); if(!pin) return;
+  if(!confirm('¿Deshacer este uso de vacaciones? Los días se devolverán a la resolución.')) return;
+  const t=btn.textContent; btn.disabled=true; btn.textContent='…';
+  try{
+    const url=`${GAS}?action=vac_uso_eliminar&token=${TOKEN}`
+      +`&employee=${encodeURIComponent(EMP_ACTUAL)}&id=${encodeURIComponent(id)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo deshacer.'); btn.disabled=false; btn.textContent=t; return; }
+    avisarPublicar(); cargarVacaciones(EMP_ACTUAL,true,true);
+  }catch(e){ alert('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
+}
+
+async function registrarUsoVac(btn){
+  if(!EMP_ACTUAL) return;
+  const desde=document.getElementById('vu-desde').value;
+  const hasta=document.getElementById('vu-hasta').value;
+  const nota=document.getElementById('vu-nota').value||'';
+  const pin=adminPin(); if(!pin) return;
+  const idRes=(document.getElementById('vu-res')||{}).value||'';
+  if(!desde||!hasta){ alert('Indica el período de vacaciones.'); return; }
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
+  try{
+    const url=`${GAS}?action=vac_usar&token=${TOKEN}`+
+      `&employee=${encodeURIComponent(EMP_ACTUAL)}&desde=${desde}&hasta=${hasta}`+
+      `&nota=${encodeURIComponent(nota)}&pin=${encodeURIComponent(pin)}`+
+      `${idRes?'&id_res='+encodeURIComponent(idRes):''}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(d&&d.ok){
+      const det=(d.aplicado||[]).map(a=>`${a.dias} día(s) de Res. ${a.resolucion}-${a.anio}`).join(', ');
+      alert(`Registrados ${d.dias} día(s).\nDescontados así: ${det}`);
+      cargarVacaciones(EMP_ACTUAL,true,true); avisarPublicar();
+    }
+    else{ alert((d&&d.error)||'No se pudo registrar.'); }
+  }catch(e){ alert('Error de conexión.'); }
+  btn.disabled=false; btn.textContent=t;
+}
+
+async function incDeshacer(fecha,btn){
+  const pin=adminPin(); if(!pin) return;
+  if(!confirm('¿Deshacer esta incidencia registrada?')) return;
+  const t=btn.textContent; btn.disabled=true; btn.textContent='…';
+  try{
+    const url=`${GAS}?action=incidencia_eliminar&token=${TOKEN}`
+      +`&employee=${encodeURIComponent(EMP_ACTUAL)}&fecha=${encodeURIComponent(fecha)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo deshacer.'); btn.disabled=false; btn.textContent=t; return; }
+    avisarPublicar();
+    const desde=(ULTIMA&&ULTIMA.desde)||document.getElementById('f-desde').value;
+    const hasta=(ULTIMA&&ULTIMA.hasta)||document.getElementById('f-hasta').value;
+    cargarIncidencias(EMP_ACTUAL, desde, hasta);
+  }catch(e){ alert('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
+}
+
+async function guardarIncidencia(btn){
+  if(!EMP_ACTUAL) return;
+  const fecha=document.getElementById('ic-fecha').value;
+  const tipo=document.getElementById('ic-tipo').value;
+  const nota=document.getElementById('ic-nota').value||'';
+  const pin=adminPin(); if(!pin) return;
+  if(!fecha||!tipo){ alert('Indica la fecha y el tipo.'); return; }
+  const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
+  try{
+    const desde=document.getElementById('f-desde').value;
+    const hasta=document.getElementById('f-hasta').value;
+    const url=`${GAS}?action=incidencia_registrar&token=${TOKEN}`+
+      `&employee=${encodeURIComponent(EMP_ACTUAL)}&fecha=${fecha}`+
+      `&tipo=${encodeURIComponent(tipo)}&nota=${encodeURIComponent(nota)}`+
+      `&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
+    const r=await fetch(url); const d=await r.json();
+    if(d&&d.ok){
+      // Incidencias es un log histórico: la nueva aparece siempre (no depende del período).
+      cargarIncidencias(EMP_ACTUAL,null,null,true,true); avisarPublicar();
+    }
+    else{ alert((d&&d.error)||'No se pudo registrar la incidencia.'); }
+  }catch(e){ alert('Error de conexión.'); }
+  btn.disabled=false; btn.textContent=t;
+}
+
+/* ── Reporte de asistencia del área ── */
+
+function _construirXls_(titulo, c, per, encabezados, filasHtml){
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const n = encabezados.length;
+  const ths = encabezados.map(h=>`<td>${esc(h)}</td>`).join('');
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+  <head><meta charset="UTF-8"></head><body>
+  <table border="0">
+    <tr>
+      <td rowspan="3" style="width:60px"><img src="${LOGO_XLS_URL}" width="48" height="48"></td>
+      <td colspan="${n-1}" style="font-size:14px;font-weight:bold;color:#0C447C">Recursos Humanos · Dirección Nacional de Logística</td></tr>
+    <tr><td colspan="${n-1}" style="color:#555">CEDIS Panamá</td></tr>
+    <tr><td colspan="${n-1}" style="font-weight:bold">${esc(titulo)}</td></tr>
+  </table>
+  <table border="0">
+    <tr><td><b>${esc(c.nombre||'')}</b></td></tr>
+    <tr><td>${esc(c.cedula||'')} · ${esc(c.cargo||'')} · ${esc(c.area||'')}</td></tr>
+    <tr><td>Período: ${esc(per.desde||'')} al ${esc(per.hasta||'')}</td></tr>
+  </table>
+  <table border="1">
+    <tr style="background:#0C447C;color:#fff;font-weight:bold">${ths}</tr>
+    ${filasHtml}
+  </table></body></html>`;
+  return html;
+}
+
+function _descargarXls_(html, nombreArchivo){
+  const blob = new Blob(['\ufeff'+html], {type:'application/vnd.ms-excel;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombreArchivo;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+// Exporta la tabla de asistencia que ya se ve en pantalla a un Excel editable
+// (instantáneo, sin backend). Útil para corregir registros biométricos inconsistentes.
+
+/* Lectura desde el JSON publicado (si la persona aún no está publicada, consulta al servidor como antes) */
+const _cargarTxtGAS=cargarTxt, _cargarArt18GAS=cargarArt18, _cargarVacGAS=cargarVacaciones, _cargarIncGAS=cargarIncidencias;
+cargarTxt=async function(emp,fresco,silencioso){
+  const cont=document.getElementById('res-txt'); if(!silencioso) cont.innerHTML='<div class="panel"><div class="msg"><span class="spin"></span> Leyendo el registro publicado…</div></div>';
+  const P=await persona(emp); if(P&&P.txt&&P.txt.ok){ window.__txtData=P.txt; cont.innerHTML=pintarTxt(P.txt); return; }
+  if(P&&P.txt&&P.txt.ok===false&&/Sin registros/i.test(P.txt.error||'')){ cont.innerHTML='<div class="panel"><div class="msg">'+esc(P.txt.error)+'</div></div>'; return; }
+  return _cargarTxtGAS(emp,fresco,silencioso); };
+cargarArt18=async function(emp){ EMP_ACTUAL=emp; const P=await persona(emp);
+  if(P&&P.art18&&P.art18.ok){ document.getElementById('res-art18').innerHTML=pintarArt18(P.art18); return; } return _cargarArt18GAS(emp); };
+cargarVacaciones=async function(emp,fresco,silencioso){ const P=await persona(emp);
+  if(P&&P.vacaciones&&P.vacaciones.ok){ document.getElementById('res-vac').innerHTML=pintarVacaciones(P.vacaciones); return; } return _cargarVacGAS(emp,fresco,silencioso); };
+cargarIncidencias=async function(emp,desde,hasta,fresco,silencioso){ const P=await persona(emp);
+  if(P&&P.incidencias&&P.incidencias.ok){ window.__incData=P.incidencias; document.getElementById('res-inc').innerHTML=pintarIncidencias(P.incidencias); return; } return _cargarIncGAS(emp,desde,hasta,fresco,silencioso); };
+
+/* Documentos al instante en el navegador, con el formato institucional del panel */
+const legFicha=()=>{const p=R.fic?gente(R.dep).find(x=>x.n===R.fic):null;return p||{n:EMP_ACTUAL,ced:'',cargo:'',num:''};};
+imprimirTxt=async function(btn){
+  if(!EMP_ACTUAL) return; const P=await persona(EMP_ACTUAL); const T=P&&P.txt&&P.txt.ok?P.txt:window.__txtData; const A=P&&P.art18&&P.art18.ok?P.art18:null;
+  if(!T){ toast('El registro de tiempo compensatorio de esta persona aún no está publicado.'); return; }
+  const p=legFicha();
+  await conBoton(btn, async ()=>{
+    const {doc,y}=await pdfBase('REGISTRO DE TIEMPO COMPENSATORIO');
+    let yy=pdfFicha(doc,y,[['FUNCIONARIO',p.n,'CÉDULA',p.ced||''],['CARGO',p.cargo||'','DEPARTAMENTO',R.dep||'']]);
+    const est={fontSize:8,halign:'center',lineColor:[0,0,0],lineWidth:.4,textColor:[20,20,20]},hs={fillColor:[238,242,247],textColor:[11,31,58]},mg={left:36,right:36};
+    doc.autoTable({startY:yy,theme:'grid',head:[['SALDO DISPONIBLE','GENERADO','TOMADO','HORAS EXTRA PAGADAS']],body:[[T.saldo_actual_hhmm||'—',T.total_generado_hhmm||'—',T.total_tomado_hhmm||'—',T.he_pagadas_hhmm||'—']],styles:Object.assign({},est,{fontSize:9}),headStyles:hs,margin:mg});
+    const per=c=>{const m=String(c||'').match(/(\d{4}-\d{2}-\d{2})_a_(\d{4}-\d{2}-\d{2})/);return m?fds(m[1])+' al '+fds(m[2]):String(c||'');};
+    doc.setFontSize(9.5);doc.setTextColor(11,31,58);doc.text('Movimientos por ciclo',36,doc.lastAutoTable.finalY+18);
+    doc.autoTable({startY:doc.lastAutoTable.finalY+24,theme:'grid',head:[['Período','T.C. generado','T.C. tomado','T.C. planificado','T.C. acumulado','Observaciones']],
+      body:(T.movimientos||[]).map(m=>[m.tipo==='APERTURA'?'Saldo anterior':(m.periodo||per(m.ciclo)),m.generado_hhmm||'—',m.tomado_hhmm||'—',m.planificado_hhmm||'—',{content:m.acumulado_hhmm||'—',styles:{fontStyle:'bold'}},[m.ajustado?'Ajustado':'',m.origen&&m.origen!=='BIO'?m.origen:''].filter(Boolean).join(' · ')]),styles:est,headStyles:hs,margin:mg});
+    if(A&&A.bloques&&A.bloques.length){doc.text('Artículo 18 · Permisos (8 horas cada 4 meses)',36,doc.lastAutoTable.finalY+18);
+      doc.autoTable({startY:doc.lastAutoTable.finalY+24,theme:'grid',head:[['Cuatrimestre','Horas usadas','Horas restantes']],body:A.bloques.map(b=>[b.etiqueta,String(b.horas_usadas!=null?b.horas_usadas:(8-(b.horas_restantes||0))),String(b.horas_restantes)]),styles:est,headStyles:hs,margin:mg});}
+    if((T.usos_detalle||[]).length){doc.text('Detalle de usos registrados',36,doc.lastAutoTable.finalY+18);
+      doc.autoTable({startY:doc.lastAutoTable.finalY+24,theme:'grid',head:[['Fecha de uso','Horas','Estado','Aplicado al período','Nota','Registró']],
+        body:T.usos_detalle.map(u=>[fds(u.fecha_uso),Number(u.horas_usadas||0).toFixed(1),u.estado==='PLANIFICADO'?'Planificado':'Tomado',u.periodo||'',u.nota||'',u.aprobado_por||'']),styles:Object.assign({},est,{fontSize:7.8}),headStyles:hs,margin:mg});}
+    pdfPie(doc);doc.save('TXT_'+clave(EMP_ACTUAL)+'_'+sello().slice(0,10)+'.pdf');toast('PDF descargado.');
+  });
+};
+imprimirTxtExcel=async function(btn){
+  if(!EMP_ACTUAL) return; const P=await persona(EMP_ACTUAL); const T=P&&P.txt&&P.txt.ok?P.txt:window.__txtData;
+  if(!T){ toast('El registro de tiempo compensatorio de esta persona aún no está publicado.'); return; }
+  await conBoton(btn,()=>excel('TXT_'+clave(EMP_ACTUAL),'Registro de tiempo compensatorio · '+titulo(EMP_ACTUAL),[['Saldo disponible',T.saldo_actual_hhmm||''],['Generado',T.total_generado_hhmm||''],['Tomado',T.total_tomado_hhmm||''],['Horas extra pagadas',T.he_pagadas_hhmm||'']],
+    [{h:'Tipo',w:12},{h:'Período',w:26},{h:'Generado',w:11},{h:'Tomado',w:11},{h:'Planificado',w:11},{h:'Acumulado',w:11},{h:'Origen',w:10}],
+    (T.movimientos||[]).map(m=>[m.tipo,m.periodo||m.ciclo||'',m.generado_hhmm||'',m.tomado_hhmm||'',m.planificado_hhmm||'',m.acumulado_hhmm||'',m.origen||''])));
+};
+function exportarIncidenciasExcel(){
+  const d=window.__incData; if(!d||!d.incidencias||!d.incidencias.length){ toast('No hay incidencias para exportar.'); return; }
+  const cap=t=>{const s=String(t||'').trim().toLowerCase();return s?s.charAt(0).toUpperCase()+s.slice(1):'';};
+  excel('INCIDENCIAS_'+clave(d.employee||EMP_ACTUAL),'Registro de incidencias · '+titulo(d.employee||EMP_ACTUAL),[['Período','2026 en adelante']],
+    [{h:'Fecha',w:12},{h:'Tipo',w:22},{h:'Detalle',w:46},{h:'Origen',w:30}],d.incidencias.map(x=>[fds(x.fecha),cap(x.tipo),limpiarDetalle(x.detalle||''),x.origen||'']));
+}
+
+/* Al registrar, el servidor devuelve la persona ya recalculada: se guarda para que la pantalla la muestre */
+const LEG_ESCR=['art18_registrar','art18_eliminar','vac_resolucion','vac_usar','vac_resolucion_eliminar','vac_uso_eliminar','incidencia_registrar','incidencia_eliminar',
+  'txt_ajuste_eliminar','txt_ajuste_guardar','empalme_guardar','txt_cap_guardar','txt_uso_registrar','txt_uso_eliminar'];
+(function(){
+  const f0=window.fetch.bind(window);
+  window.fetch=function(u,o){
+    const url=String(u&&u.url||u||''); const m=url.match(/[?&]action=([a-zA-Z0-9_]+)/);
+    if(url.indexOf(GAS)!==0||!m||LEG_ESCR.indexOf(m[1])<0) return f0(u,o);
+    return f0(u,o).then(async res=>{ try{ const j=await res.clone().json(); if(j&&j.persona&&j.persona.nombre) R.pers[norm(j.persona.nombre)]=j.persona; }catch(_){} return res; });
+  };
+})();
+
+/* Montaje: el bloque vive fuera de lo que se redibuja, así no se pierde lo que se está escribiendo */
+const LEG=document.createElement('div'); LEG.id='leg';
+LEG.innerHTML='<input type="hidden" id="f-desde"><input type="hidden" id="f-hasta"><div id="res-txt"></div><div id="res-art18"></div><div id="res-vac"></div><div id="res-inc"></div>';
+const LEG_HOLD=document.createElement('div'); LEG_HOLD.hidden=true; document.body.appendChild(LEG_HOLD); LEG_HOLD.appendChild(LEG);
+LEG.cargados={}; LEG.emp='';
+function legGuardar(){ if(LEG.parentNode!==LEG_HOLD) LEG_HOLD.appendChild(LEG); }
+function legReiniciar(){ LEG.emp=''; LEG.cargados={}; ['res-txt','res-art18','res-vac','res-inc'].forEach(id=>document.getElementById(id).innerHTML=''); }
+function legMontar(emp,ft){
+  const s=document.getElementById('legSlot'); if(!s) return; s.replaceWith(LEG);
+  document.getElementById('res-txt').hidden=document.getElementById('res-art18').hidden=ft!=='txt';
+  document.getElementById('res-vac').hidden=ft!=='vac'; document.getElementById('res-inc').hidden=ft!=='inc';
+  EMP_ACTUAL=emp; ULTIMA={modo:'uno',valor:emp,desde:R.D.ciclo.from,hasta:R.D.ciclo.to}; window.ADMIN={activo:!!R.pin,pin:R.pin};
+  document.getElementById('f-desde').value=R.D.ciclo.from; document.getElementById('f-hasta').value=R.D.ciclo.to;
+  if(LEG.emp!==emp){ legReiniciar(); LEG.emp=emp; window.__txtModo={activo:false,habilitado:false}; window.__txtAjustes={}; }
+  if(ft==='txt'&&!LEG.cargados.txt){ LEG.cargados.txt=1; cargarTxt(emp); cargarArt18(emp); }
+  if(ft==='vac'&&!LEG.cargados.vac){ LEG.cargados.vac=1; cargarVacaciones(emp); }
+  if(ft==='inc'&&!LEG.cargados.inc){ LEG.cargados.inc=1; cargarIncidencias(emp,R.D.ciclo.from,R.D.ciclo.to); }
+}
 </script>
 </body>
 </html>
