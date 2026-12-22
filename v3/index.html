@@ -172,6 +172,21 @@ tr.click:hover{background:#e3edf9}
 /* ── Pestañas: los botones en su propia fila que se desliza; el ciclo al lado (o arriba en celular) ── */
 .tabsc{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}
 .fresh .sh,.ttl .cort,.dd .solomovil{display:none}
+/* ── Planilla T.E. ── */
+.fper{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.tegrid{display:flex;flex-wrap:wrap;gap:14px 22px;padding:12px 14px;align-items:flex-end;border-bottom:1px solid var(--line)}
+.tef{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.tef input[type=date]{border:1px solid #b6c3d3;border-radius:8px;padding:7px 10px;font-size:14px;height:38px;text-transform:none}
+.cods{display:flex;align-items:center;gap:5px}.cods i{font-style:normal;font-weight:600;margin:0 2px 0 8px}.cods i:first-child{margin-left:0}
+.codcel{width:34px;height:38px;text-align:center;border:1px solid #b6c3d3;border-radius:8px;font:700 15px var(--mono)}
+.seqv{font-size:13px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text)}.seqv b{font-family:var(--mono);color:var(--blue)}
+.seqf{display:flex;gap:6px}.seqf input{width:64px;height:34px;text-align:center;border:1px solid #b6c3d3;border-radius:8px;font:600 14px var(--mono)}
+.tebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.tebar input{flex:1;min-width:220px;border:1px solid #b6c3d3;border-radius:10px;padding:9px 12px;font-size:14px}
+.tecont{font-size:13px;color:var(--muted);font-weight:600}
+.tech{display:flex;align-items:center;gap:10px;cursor:pointer}.tech input{width:18px;height:18px;flex:none}
+tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
+.thb{background:none;border:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;padding:0}
 /* ── Celular ── */
 @media(max-width:640px){
   header{padding:8px 12px;gap:8px;flex-wrap:nowrap}
@@ -366,6 +381,7 @@ async function entrar(pin){
 }
 function salir(){
   if(window.legReiniciar)legReiniciar();
+  R.te.dep='';R.te.sel=[];R.te.cods=null;R.te.seq=null;R.te.leyendo=0;
   const pend=cola.filter(x=>R.S&&x.autor===R.S.cedula&&x.st==='pend').length;
   if(pend&&!confirm('Hay '+pend+' cambio(s) sin enviar. Quedan guardados en este equipo y se enviarán cuando vuelva a entrar. ¿Salir?'))return;
   ssSet(SS_SES,null);location.reload();
@@ -446,11 +462,11 @@ async function arrancar(){
 const MENORES=['de','del','la','las','los','y','e','o','a','en'];
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])([a-záéíóúñü])/g,(m,a,b)=>a+b.toUpperCase()).replace(/ (\S+)/g,(m,w)=>MENORES.indexOf(w.toLowerCase())>=0?' '+w.toLowerCase():m);
 function tabs(){
-  if(soloLectura())return [['per','Personal'],['cie','Cierre del ciclo'],['his','Historial']];
+  if(soloLectura())return [['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']];
   const n=nivel();
-  if(n==='SECRETARIA')return [['res','Por resolver'],['per','Mi personal'],['cie','Cierre del ciclo'],['his','Historial']];
-  if(n==='JEFE')return [['aut','Por autorizar'],['res','Pendientes'],['per','Mi personal'],['cie','Cierre del ciclo'],['his','Historial']];
-  return [['ava','Avance del ciclo'],['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']];
+  if(n==='SECRETARIA')return [['res','Por resolver'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']];
+  if(n==='JEFE')return [['aut','Por autorizar'],['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']];
+  return [['ava','Avance del ciclo'],['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']];
 }
 
 /* ══ Render ═════════════════════════════════════════════════════ */
@@ -473,7 +489,7 @@ function render(){
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
   $('tabs').innerHTML='<div class="tabsc">'+T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
     (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
-  const V={ava:vAvance,res:vResolver,aut:vAutorizar,per:vPersonal,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
+  const V={ava:vAvance,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
 }
@@ -629,7 +645,7 @@ function vFicha(){
   else if(R.ft==='via')cuerpo=fViaticos(p);
   else{cuerpo='<div id="legSlot"></div>';const e=p.jn||p.n,f=R.ft;Promise.resolve().then(()=>legMontar(e,f));}
   return '<div class="card"><div class="fhead"><div><button class="btn ghost sm" type="button" id="volver">← Volver</button></div>'+
-    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><small>'+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small></div>'+
+    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>'+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small><button class="btn pri sm" type="button" id="bTEfic">Planilla T.E.</button></div></div>'+
     '<div class="ft">'+ft.map(t=>'<button type="button" data-ft="'+t[0]+'" class="'+(R.ft===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+cuerpo+'</div>';
 }
 function fAsistencia(p){
@@ -810,23 +826,85 @@ function teFila(r,c){const d=c?String(c.digitos||'').split(''):[],val={B:[String
     ['U','V','W','X','Y','Z','AA','AB','AC','AD','AE'].forEach((L,i)=>{if(d[i]!=null)val[L]=[d[i],'n'];});val.AF=[c.horas,'n'];val.AG=[c.valor,'n'];val.AJ=['AF'+r+'*AG'+r,'f'];}
   return '<row r="'+r+'" ht="14.25" customHeight="1">'+TE_COLS.map(L=>{const x=val[L];return teCelda(L+r,TE_STY[L],x?x[0]:'',x?x[1]:'');}).join('')+'</row>';}
 function tePoner(xml,ref,v,t){const re=new RegExp('<c r="'+ref+'"( s="\\d+")?[^>]*?(/>|>[\\s\\S]*?</c>)');const m=xml.match(re);const s=m&&m[1]?m[1].match(/\d+/)[0]:'0';return m?xml.replace(re,teCelda(ref,s,v,t)):xml;}
+async function tePlantilla(){const [plant]=await Promise.all([fetch(BASE+'plantillas/PLANTILLA_TE.xlsx?v=20261016').then(r=>{if(!r.ok)throw new Error('No se pudo leer la plantilla oficial.');return r.arrayBuffer();}),lib('zip')]);return plant;}
+async function teArmar(plant,j){
+  const zip=await window.JSZip.loadAsync(plant);let x=await zip.file('xl/worksheets/sheet1.xml').async('string');
+  for(let r=11;r<=15;r++)x=x.replace(new RegExp('<row r="'+r+'"[^>]*>[\\s\\S]*?</row>'),teFila(r,j.colaboradores[r-11]||null));
+  x=tePoner(x,'AH2',j.secuencial,'s');x=tePoner(x,'C5',j.periodo,'s');
+  const C=j.codigos||{};[['AI5',(C.cod1||[])[0]],['AI6',(C.cod2||[])[0]],['AJ6',(C.cod2||[])[1]],['AI7',(C.cod3||[])[0]],['AJ7',(C.cod3||[])[1]]].forEach(([ref,v])=>{if(v!==undefined&&v!=='')x=tePoner(x,ref,v,'n');});
+  zip.file('xl/worksheets/sheet1.xml',x);
+  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'});
+}
+/* Planilla de 1 a 5 personas, cualquier período (igual que en el panel actual) */
+async function teGenerar(emps,desde,hasta,cods,btn){
+  if(!emps.length){toast('Marque al menos 1 colaborador.');return;}
+  if(emps.length>5){toast('Máximo 5 colaboradores por planilla.');return;}
+  if(!desde||!hasta){toast('Indique el período (desde y hasta).');return;}
+  await conBoton(btn,async()=>{
+    const plant=await tePlantilla();
+    const j=await gas('planilla_te_datos',Object.assign({empleados:emps.join('||'),from:desde,to:hasta,pin:R.pin},cods||{}),60000);
+    if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo obtener el número de la planilla.');
+    const blob=await teArmar(plant,j),seq=String(j.secuencial).replace(/[^\w-]+/g,'');
+    descargar(blob,(j.colaboradores.length===1?'PLANILLA_TE_'+clave(j.colaboradores[0].nombre):'PLANILLA_TE_LOTE')+'_'+desde+'_'+seq+'.xlsx');
+    const vivo=j.colaboradores.filter(c=>c.fuente_horas&&c.fuente_horas!=='ciclo publicado').map(c=>titulo(c.nombre));
+    toast('Planilla '+j.secuencial+' descargada · '+j.colaboradores.length+' colaborador'+(j.colaboradores.length>1?'es':'')+(vivo.length?' · horas en vivo para '+vivo.join(', '):''),6000);
+    R.te.seq=null;teLeerServidor(true);
+  });
+}
+async function teCodigos(){try{const c=await gas('planilla_codigos',{},20000);if(c&&c.ok)return {cod1:c.cod1||'',cod2:c.cod2||'',cod3:c.cod3||''};}catch(_){}return {};}
+
+/* ── Pestaña Planilla T.E. ── */
+R.te={sel:[],orden:1,q:'',dep:'',ciclo:'',desde:'',hasta:'',cods:null,seq:null};
+function teLeerServidor(soloSeq){
+  if(!soloSeq)teCodigos().then(c=>{const g1=String(c.cod1||'').split(','),g2=String(c.cod2||'').split(','),g3=String(c.cod3||'').split(',');
+    R.te.cods={a1:(g1[0]||'').trim(),b1:(g2[0]||'').trim(),b2:(g2[1]||'').trim(),c1:(g3[0]||'').trim(),c2:(g3[1]||'').trim()};
+    Object.keys(R.te.cods).forEach(k=>{const el=$('cod-'+k);if(el&&!el.value)el.value=R.te.cods[k];});});
+  gas('planilla_te_secuencial',{},20000).then(j=>{R.te.seq=j&&j.ok?j.ejemplo:'—';const el=$('teSeq');if(el)el.textContent=R.te.seq;}).catch(()=>{const el=$('teSeq');if(el)el.textContent='—';});
+}
+function teCodsActuales(){const c=R.te.cods||{},g=k=>(c[k]||'').trim();return {cod1:g('a1'),cod2:[g('b1'),g('b2')].filter(Boolean).join(','),cod3:[g('c1'),g('c2')].filter(Boolean).join(',')};}
+const teNum=p=>{const d=String(p.num||'').replace(/\D/g,'');return d?parseInt(d,10):Infinity;};
+function vTE(){
+  if(!R.dep)return sinDep();
+  const T=R.te;
+  if(T.dep!==R.dep||T.ciclo!==R.ciclo){T.dep=R.dep;T.ciclo=R.ciclo;T.sel=[];T.q='';T.desde=R.D.ciclo.from;T.hasta=R.D.ciclo.to;}
+  if(T.cods===null&&!T.leyendo){T.leyendo=1;teLeerServidor();}
+  const L=gente(R.dep).filter(p=>!p.baja).sort((a,b)=>{const x=teNum(a),y=teNum(b);return x!==y?(x<y?-T.orden:T.orden):a.n.localeCompare(b.n);});
+  const c=T.cods||{},cel=k=>'<input class="codcel" id="cod-'+k+'" maxlength="1" inputmode="numeric" value="'+esc(c[k]||'')+'">';
+  const q=T.q.toLowerCase();
+  return '<div class="card"><h2>Planilla de sobretiempo · Form. T.E.<small>'+esc(titulo(R.dep))+'</small></h2>'+
+    '<div class="tegrid">'+
+      '<label class="tef">Desde<input type="date" id="teDesde" value="'+T.desde+'"></label>'+
+      '<label class="tef">Hasta<input type="date" id="teHasta" value="'+T.hasta+'"></label>'+
+      '<div class="tef">Código de unidad ejecutora<span class="cods"><i>COD</i>'+cel('a1')+'<i>COD</i>'+cel('b1')+cel('b2')+'<i>COD</i>'+cel('c1')+cel('c2')+'</span></div>'+
+      '<div class="tef">Correlativo del formulario<span class="seqv">Próximo: <b id="teSeq">'+(T.seq||'…')+'</b></span>'+
+        '<span class="seqf"><input id="teSeqN" maxlength="3" inputmode="numeric" placeholder="Nº"><button class="btn ghost sm" type="button" id="teFijar">Fijar Nº</button></span></div>'+
+    '</div>'+
+    '<div class="tebar"><input id="teBuscar" placeholder="Buscar por nombre o N° de funcionario…" value="'+esc(T.q)+'"><span id="teCont" class="tecont">'+T.sel.length+' de 5 seleccionados</span>'+
+      '<button class="btn pri" type="button" id="teGen">Generar Planilla T.E.</button><button class="btn ghost" type="button" id="teLimpiar">Limpiar selección</button></div>'+
+    '<table><thead><tr><th>Colaborador</th><th><button class="thb" type="button" id="teOrden">N° funcionario '+(T.orden>0?'▲':'▼')+'</button></th><th class="r">HE del ciclo</th><th class="r">Se pagan</th></tr></thead><tbody>'+
+    L.map(p=>{const on=T.sel.indexOf(p.jn||p.n)>=0,bus=(p.n+' '+p.num+' '+p.ced).toLowerCase(),ve=!q||on||bus.indexOf(q)>=0;
+      return '<tr class="click'+(on?' tesel':'')+'" data-te="'+esc(p.jn||p.n)+'" data-bus="'+esc(bus)+'"'+(ve?'':' hidden')+'><td><label class="tech"><input type="checkbox" class="techk" value="'+esc(p.jn||p.n)+'"'+(on?' checked':'')+'><span><b>'+esc(titulo(p.n))+'</b><span class="wl">'+esc(p.cargo)+'</span></span></label></td>'+
+        '<td class="m">'+esc(p.num||'—')+'</td><td class="r m">'+(p.he>0?'<b>'+H(p.he)+'</b>':'<span class="mut">00:00</span>')+'</td><td class="r m">'+H(p.hp)+'</td></tr>';}).join('')+
+    '</tbody></table><div class="acts"><span class="why">Marque de 1 a 5 colaboradores. Cada planilla usa el siguiente número oficial del formulario. Si el período no está cerrado en el ciclo publicado, el servidor calcula las horas en vivo.</span></div></div>';
+}
+function teMarcar(v,on){const T=R.te,i=T.sel.indexOf(v);
+  if(on&&i<0){if(T.sel.length>=5){toast('Máximo 5 colaboradores por planilla.');return false;}T.sel.push(v);}
+  if(!on&&i>=0)T.sel.splice(i,1);
+  document.querySelectorAll('tr[data-te]').forEach(tr=>{const s=T.sel.indexOf(tr.dataset.te)>=0;tr.classList.toggle('tesel',s);const ch=tr.querySelector('.techk');if(ch)ch.checked=s;});
+  const c=$('teCont');if(c)c.textContent=T.sel.length+' de 5 seleccionados';return true;}
+function teFiltrar(){const q=R.te.q.toLowerCase();document.querySelectorAll('tr[data-te]').forEach(tr=>{tr.hidden=!(!q||R.te.sel.indexOf(tr.dataset.te)>=0||tr.dataset.bus.indexOf(q)>=0);});}
+
 async function generarPlanilla(btn){
   const G=gente(R.dep).filter(p=>!p.baja&&p.hp>0);
   const grupos=[];for(let i=0;i<G.length;i+=5)grupos.push(G.slice(i,i+5));
   if(!confirm('Se generan '+grupos.length+' planilla(s) para '+G.length+' persona(s) y cada una consume un número oficial del formulario T.E. ¿Continuar?'))return;
   await conBoton(btn,async()=>{
-    const [plant]=await Promise.all([fetch(BASE+'plantillas/PLANTILLA_TE.xlsx?v=20261016').then(r=>{if(!r.ok)throw new Error('No se pudo leer la plantilla oficial.');return r.arrayBuffer();}),lib('zip')]);
-    let cods={};try{const c=await gas('planilla_codigos',{},20000);if(c&&c.ok)cods={cod1:c.cod1||'',cod2:c.cod2||'',cod3:c.cod3||''};}catch(_){}
+    const plant=await tePlantilla(),cods=await teCodigos();
     const nums=[];
     for(const g of grupos){
       const j=await gas('planilla_te_datos',Object.assign({empleados:g.map(p=>p.jn||p.n).join('||'),from:R.D.ciclo.from,to:R.D.ciclo.to,pin:R.pin},cods),60000);
       if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo obtener el número de la planilla.');
-      const zip=await window.JSZip.loadAsync(plant);let x=await zip.file('xl/worksheets/sheet1.xml').async('string');
-      for(let r=11;r<=15;r++)x=x.replace(new RegExp('<row r="'+r+'"[^>]*>[\\s\\S]*?</row>'),teFila(r,j.colaboradores[r-11]||null));
-      x=tePoner(x,'AH2',j.secuencial,'s');x=tePoner(x,'C5',j.periodo,'s');
-      const C=j.codigos||{};[['AI5',(C.cod1||[])[0]],['AI6',(C.cod2||[])[0]],['AJ6',(C.cod2||[])[1]],['AI7',(C.cod3||[])[0]],['AJ7',(C.cod3||[])[1]]].forEach(([ref,v])=>{if(v!==undefined&&v!=='')x=tePoner(x,ref,v,'n');});
-      zip.file('xl/worksheets/sheet1.xml',x);
-      const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'});
+      const blob=await teArmar(plant,j);
       const seq=String(j.secuencial).replace(/[^\w-]+/g,'');nums.push(j.secuencial);
       descargar(blob,'PLANILLA_TE_'+clave(R.dep)+'_'+R.D.ciclo.from+'_'+seq+'.xlsx');
     }
@@ -843,7 +921,8 @@ new MutationObserver(()=>{cancelAnimationFrame(etiquetarTablas.f);etiquetarTabla
 
 /* ══ Eventos ════════════════════════════════════════════════════ */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('button,tr[data-fic],tr[data-irdep]');if(!t)return;
+  if(e.target.classList&&e.target.classList.contains('techk'))return;
+  const t=e.target.closest('button,tr[data-fic],tr[data-irdep],tr[data-te]');if(!t)return;
   const d=t.dataset;
   if(d.tab){R.tab=d.tab;R.fic=null;render();window.scrollTo({top:0});return;}
   if(d.cyc){if(d.cyc===R.ciclo&&R.tab!=='his')return;$('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo el ciclo…</div>';
@@ -851,6 +930,7 @@ document.addEventListener('click',e=>{
   if(d.irdep){R.dep=d.irdep;R.tab='per';R.fic=null;render();precargarPersonas(R.dep).then(render);return;}
   if(d.fic){R.fic=d.fic;R.ft='asi';render();window.scrollTo({top:0});return;}
   if(d.ft){R.ft=d.ft;render();return;}
+  if(d.te){if(e.target.closest('label.tech'))return;teMarcar(d.te,R.te.sel.indexOf(d.te)<0);return;}
   if(d.abrir){R.open[d.abrir]=R.open[d.abrir]?undefined:{};if(!R.open[d.abrir])delete R.open[d.abrir];render();return;}
   if(d.corregir){R.open[d.corregir]=R.open[d.corregir]?undefined:{entrada:d.e,salida:d.s};if(!R.open[d.corregir])delete R.open[d.corregir];render();return;}
   if(d.autorizar){autorizar(d.autorizar);return;}
@@ -860,6 +940,12 @@ document.addEventListener('click',e=>{
   if(id==='volver'){R.fic=null;render();return;}
   if(id==='bEnviar'){enviar();return;}
   if(id==='bPlanilla'){generarPlanilla(t);return;}
+  if(id==='teGen'){const el=[...document.querySelectorAll('tr[data-te]')].map(tr=>tr.dataset.te).filter(v=>R.te.sel.indexOf(v)>=0);   /* en el orden de la lista: por N° de funcionario */teGenerar(el,R.te.desde,R.te.hasta,teCodsActuales(),t);return;}
+  if(id==='teLimpiar'){R.te.sel=[];R.te.q='';const b=$('teBuscar');if(b){b.value='';b.focus();}teMarcar('',false);teFiltrar();toast('Selección limpia: puede marcar a las siguientes personas.');return;}
+  if(id==='teOrden'){R.te.orden=-R.te.orden;render();return;}
+  if(id==='teFijar'){const nv=($('teSeqN').value||'').replace(/\D/g,'');if(!nv){toast('Escriba el número en que debe iniciar.');return;}
+    conBoton(t,async()=>{const j=await gas('planilla_te_reiniciar',{proximo:nv,pin:R.pin},30000);if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo fijar el correlativo.');
+      R.te.seq=j.ejemplo;$('teSeq').textContent=j.ejemplo;$('teSeqN').value='';toast('Listo. El próximo documento será '+j.ejemplo+'.');});return;}
   if(id==='bSalir'||id==='mSalir'){$('dd').hidden=true;salir();return;}
   if(id==='sync'){$('drawer').hidden=!$('drawer').hidden;return;}
   if(id==='dClose'){$('drawer').hidden=true;return;}
@@ -869,6 +955,8 @@ document.addEventListener('click',e=>{
   if(id==='mInstalar'){instalar();return;}
   if(id==='bRefBit'){refrescarSesion();return;}
   const p=R.fic?gente(R.dep).find(x=>x.n===R.fic):null;
+  if(id==='bTEfic'&&p){if(!confirm('Se genera la planilla T.E. de '+titulo(p.n)+' para '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+' y usa el siguiente número oficial del formulario. ¿Continuar?'))return;
+    teCodigos().then(c=>teGenerar([p.jn||p.n],R.D.ciclo.from,R.D.ciclo.to,c,t));return;}
   if(id==='pdfAsi'&&p){conBoton(t,pdfAsistencia(p));return;}
   if(id==='pdfHE'&&p){conBoton(t,pdfHE(p));return;}
   if(id==='xlsHEp'&&p){conBoton(t,()=>excel('HORAS_EXTRA_'+clave(p.n),'Horas extra del ciclo · '+titulo(p.n),metaCiclo().concat([['Horas extra del ciclo',H(p.he)],['Se pagan',H(p.hp)],['A tiempo compensatorio',H(p.tx)]]),[{h:'Fecha',w:12},{h:'Día',w:7},{h:'Entrada',w:11},{h:'Salida',w:11},{h:'Trabajadas',w:11},{h:'Horas extra',w:11}],
@@ -889,12 +977,17 @@ document.addEventListener('submit',e=>{const f=e.target.closest('form[data-fix]'
 document.addEventListener('change',e=>{
   if(e.target.id==='selCyc'){const v=e.target.value;$('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo el ciclo…</div>';
     cargarCiclo(v).then(()=>{R.fic=null;R.tab=tabs()[0][0];render();if(R.dep)precargarPersonas(R.dep).then(render);}).catch(er=>toast(er.message,5000));return;}
+  if(e.target.classList.contains('techk')){if(!teMarcar(e.target.value,e.target.checked))e.target.checked=false;return;}
+  if(e.target.id==='teDesde'){R.te.desde=e.target.value;return;}if(e.target.id==='teHasta'){R.te.hasta=e.target.value;return;}
   if(e.target.id==='selDep'){R.dep=e.target.value;R.fic=null;render();if(R.dep)precargarPersonas(R.dep).then(render);return;}
   const f=e.target.closest('form[data-fix]');
   if(f){const v=R.open[f.dataset.fix]||(R.open[f.dataset.fix]={});v[e.target.name]=e.target.value;
     if(e.target.name==='tipo')f.querySelectorAll('[data-sh]').forEach(l=>l.hidden=l.dataset.sh.split(' ').indexOf(e.target.value)<0);}
 });
 document.addEventListener('input',e=>{
+  if(e.target.id==='teBuscar'){R.te.q=e.target.value;teFiltrar();return;}
+  if(e.target.classList.contains('codcel')){e.target.value=e.target.value.replace(/\D/g,'');const k=e.target.id.slice(4);R.te.cods=Object.assign({},R.te.cods||{},{[k]:e.target.value});
+    if(e.target.value){const o=['a1','b1','b2','c1','c2'],i=o.indexOf(k);if(i>=0&&i<4)$('cod-'+o[i+1]).focus();}return;}
   if(e.target.id==='busca'){R.filtro=e.target.value;const pos=e.target.selectionStart;render();const b=$('busca');if(b){b.focus();b.setSelectionRange(pos,pos);}return;}
   const f=e.target.closest('form[data-fix]');if(f){const v=R.open[f.dataset.fix]||(R.open[f.dataset.fix]={});v[e.target.name]=e.target.value;}
 });
