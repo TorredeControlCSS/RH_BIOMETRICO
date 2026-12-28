@@ -356,7 +356,12 @@ async function jget(ruta){const r=await fetch(BASE+ruta+(ruta.indexOf('?')<0?'?'
 /* ── Estado de la aplicación ── */
 const R={pin:'',S:null,idx:null,ciclo:'',D:null,dep:'',tab:'',fic:null,ft:'asi',pers:{},pidx:null,est:{},nov:[],bit:[],open:{},filtro:''};
 const trabajo=()=>R.idx&&R.idx.ciclos&&R.idx.ciclos.length?R.idx.ciclos[0].from:'';   // ciclo vigente = el último publicado
-const soloLectura=()=>R.ciclo!==trabajo();
+// Ciclo de trabajo = el último publicado; los anteriores quedan cerrados salvo que el nivel gerencial los reabra (llave)
+const reabierto=c=>!!(R.S&&R.S.reabiertos&&R.S.reabiertos[c]);
+const editable=c=>c===trabajo()||reabierto(c);
+const soloLectura=()=>!editable(R.ciclo);
+const cicloSes=()=>R.ciclo&&editable(R.ciclo)?R.ciclo:trabajo();   // el ciclo cuyos estados y novedades trae el servidor
+function conReabrirPend(re){const o=Object.assign({},re||{});cola.filter(x=>x.action==='v3_ciclo_reabrir'&&x.st==='pend').forEach(x=>{if(x.params.abrir==='1')o[x.params.ciclo]={por:R.S?R.S.nombre:'',ts:x.ts,motivo:x.params.motivo};else delete o[x.params.ciclo];});return o;}
 const nivel=()=>R.S?R.S.nivel:'';
 const estadoDep=d=>((R.est[d||R.dep]||{}).estado)||'ABIERTO';
 
@@ -438,7 +443,7 @@ async function entrar(pin){
       guardarSesion();await arrancar();refrescarSesion();return;
     }
     const pc=cargarCiclo(trabajo()).catch(()=>{});  // el JSON del ciclo baja mientras el servidor responde
-    const j=await gas('v3_session',{pin,ciclo:trabajo()},30000);
+    const j=await gas('v3_session',{pin,ciclo:trabajo()},30000);R.sesCiclo=trabajo();
     if(!j||!j.ok){$('lErr').textContent=(j&&j.error)||'No se pudo entrar.';return;}
     R.pin=pin;R.S=j;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];R.recordada=k;
     guardarSesion();recordarSesion(k);await pc;await arrancar();
@@ -453,8 +458,9 @@ function salir(){
   ssSet(SS_SES,null);try{Object.keys(localStorage).filter(x=>/^rh3_ses_|^rh3_ult$/.test(x)).forEach(x=>localStorage.removeItem(x));}catch(_){}location.reload();
 }
 async function refrescarSesion(){
-  try{const j=await gas('v3_session',{pin:R.pin,ciclo:trabajo()},30000);
-    if(j&&j.ok){R.S=j;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];guardarSesion();if(R.recordada)recordarSesion(R.recordada);render();}
+  const cs=cicloSes();
+  try{const j=await gas('v3_session',{pin:R.pin,ciclo:cs},30000);
+    if(j&&j.ok){j.reabiertos=conReabrirPend(j.reabiertos);R.sesCiclo=cs;R.S=j;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];guardarSesion();if(R.recordada)recordarSesion(R.recordada);render();}
     else if(j&&j.error&&/PIN|acceso/i.test(j.error)){toast(j.error,6000);ssSet(SS_SES,null);try{if(R.recordada)localStorage.removeItem(R.recordada);}catch(_){}setTimeout(()=>location.reload(),2500);}
   }catch(_){}
 }
@@ -549,7 +555,7 @@ function render(){
   $('fresh').innerHTML='<span class="lg">Las marcaciones del reloj llegan hasta el '+fds(um)+' ('+atraso+' días de atraso). Lo posterior aparecerá cuando RH cargue el reporte del reloj.</span><span class="sh">Reloj cargado hasta el '+fds(um)+' · '+atraso+' días de atraso</span>';
   // ciclos
   const cycSel='<label class="cycsel">Ciclo <select id="selCyc">'+(R.idx.ciclos||[]).map(c=>{const vig=c.from===trabajo();
-    const st=vig?(R.dep?EST[estadoDep()][1].toLowerCase():'en curso'):'anterior';
+    const st=vig?(R.dep?EST[estadoDep()][1].toLowerCase():'en curso'):reabierto(c.from)?'reabierto':'cerrado';
     return '<option value="'+c.from+'"'+(c.from===R.ciclo?' selected':'')+'>'+fdl(c.from)+' – '+fdl(c.to)+' '+String(c.to).slice(0,4)+' · '+st+'</option>';}).join('')+'</select></label>';
   // pestañas
   const T=tabs();if(!T.some(t=>t[0]===R.tab))R.tab=T[0][0];
@@ -559,7 +565,23 @@ function render(){
     (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
   const V={lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
-  $('main').innerHTML=barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
+  $('main').innerHTML=avisoCiclo()+barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
+}
+/* Aviso de ciclo cerrado / reabierto, con la llave para el nivel gerencial */
+function avisoCiclo(){
+  if(!R.D||R.ciclo===trabajo())return '';
+  const ger=nivel()==='GERENCIAL',r=reabierto(R.ciclo)?R.S.reabiertos[R.ciclo]:null,per=fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to);
+  if(r)return '<div class="banner w"><span><b>Ciclo reabierto</b> ('+per+') por '+esc(titulo(r.por||''))+(r.ts?' el '+esc(String(r.ts).slice(0,16)):'')+(r.motivo?' · '+esc(r.motivo):'')+'. Se puede corregir hasta que se vuelva a cerrar.</span>'+(ger?'<button class="btn pri sm" type="button" id="bCerrarCiclo">Volver a cerrar</button>':'')+'</div>';
+  return '<div class="banner ro"><span><b>Ciclo cerrado</b> ('+per+') · solo lectura. El ciclo de trabajo es el '+fdl(trabajo())+'.'+(ger?'':' Si hay que corregir algo, la Dirección puede reabrirlo.')+'</span>'+(ger?'<button class="btn ghost sm" type="button" id="bReabrirCiclo">Reabrir este ciclo</button>':'')+'</div>';
+}
+function llaveCiclo(abrir){
+  const c=R.ciclo;let motivo='';
+  if(abrir){motivo=prompt('¿Por qué se reabre el ciclo '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'? (queda en la bitácora)');if(motivo===null)return;if(!motivo.trim()){toast('Escriba el motivo.');return;}}
+  else if(!confirm('¿Volver a cerrar el ciclo '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'? Quedará en solo lectura.'))return;
+  const re=Object.assign({},R.S.reabiertos||{});if(abrir)re[c]={por:R.S.nombre,ts:sello(),motivo:motivo};else delete re[c];R.S.reabiertos=re;
+  encolar('v3_ciclo_reabrir',{ciclo:c,abrir:abrir?'1':'0',motivo:motivo},(abrir?'Reabrir':'Cerrar')+' ciclo '+fds(R.D.ciclo.from));
+  R.tab=tabs()[0][0];render();toast(abrir?'Ciclo reabierto: ya se puede corregir.':'Ciclo cerrado.');
+  setTimeout(refrescarSesion,4000);
 }
 function barra(){
   if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol')return '';
@@ -1272,7 +1294,7 @@ document.addEventListener('click',e=>{
   const d=t.dataset;
   if(d.tab){R.tab=d.tab;R.fic=null;render();window.scrollTo({top:0});return;}
   if(d.cyc){if(d.cyc===R.ciclo&&R.tab!=='his')return;$('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo el ciclo…</div>';
-    cargarCiclo(d.cyc).then(()=>{R.fic=null;R.tab=tabs()[0][0];render();if(R.dep)precargarPersonas(R.dep).then(render);}).catch(er=>toast(er.message,5000));return;}
+    cargarCiclo(d.cyc).then(()=>{R.fic=null;R.tab=tabs()[0][0];render();if(cicloSes()!==R.sesCiclo)refrescarSesion();if(R.dep)precargarPersonas(R.dep).then(render);}).catch(er=>toast(er.message,5000));return;}
   if(d.irdep){R.dep=d.irdep;R.tab='per';R.fic=null;render();precargarPersonas(R.dep).then(render);return;}
   if(d.fic){R.fic=d.fic;R.ft='asi';render();window.scrollTo({top:0});return;}
   if(d.ft){R.ft=d.ft;render();return;}
@@ -1288,6 +1310,8 @@ document.addEventListener('click',e=>{
   const id=t.id;
   if(id==='volver'){R.fic=null;render();return;}
   if(id==='bEnviar'){enviar();return;}
+  if(id==='bReabrirCiclo'){llaveCiclo(true);return;}
+  if(id==='bCerrarCiclo'){llaveCiclo(false);return;}
   if(id==='bPlanilla'){generarPlanilla(t);return;}
   if(id==='teGen'){const el=[...document.querySelectorAll('tr[data-te]')].map(tr=>tr.dataset.te).filter(v=>R.te.sel.indexOf(v)>=0);   /* en el orden de la lista: por N° de funcionario */teGenerar(el,R.te.desde,R.te.hasta,teCodsActuales(),t);return;}
   if(id==='teLimpiar'){R.te.sel=[];R.te.q='';const b=$('teBuscar');if(b){b.value='';b.focus();}teMarcar('',false);teFiltrar();toast('Selección limpia: puede marcar a las siguientes personas.');return;}
@@ -1330,7 +1354,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$('dd').hidd
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-fix]');if(f){e.preventDefault();guardarFix(f);}});
 document.addEventListener('change',e=>{
   if(e.target.id==='selCyc'){const v=e.target.value;$('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo el ciclo…</div>';
-    cargarCiclo(v).then(()=>{R.fic=null;R.tab=tabs()[0][0];render();if(R.dep)precargarPersonas(R.dep).then(render);}).catch(er=>toast(er.message,5000));return;}
+    cargarCiclo(v).then(()=>{R.fic=null;R.tab=tabs()[0][0];render();if(cicloSes()!==R.sesCiclo)refrescarSesion();if(R.dep)precargarPersonas(R.dep).then(render);}).catch(er=>toast(er.message,5000));return;}
   if(e.target.classList.contains('techk')){if(!teMarcar(e.target.value,e.target.checked))e.target.checked=false;return;}
   if(e.target.id==='teDesde'){R.te.desde=e.target.value;return;}if(e.target.id==='teHasta'){R.te.hasta=e.target.value;return;}
   if(e.target.id==='selDep'){R.dep=e.target.value;R.fic=null;render();if(R.dep)precargarPersonas(R.dep).then(render);return;}
@@ -2384,14 +2408,18 @@ const LEG_ESCR=['art18_registrar','art18_eliminar','vac_resolucion','vac_usar','
   'txt_ajuste_eliminar','txt_ajuste_guardar','empalme_guardar','txt_cap_guardar','txt_uso_registrar','txt_uso_eliminar'];
 /* Punto 10 · escrituras al instante: el cambio se ve de inmediato en pantalla y se envía
    en segundo plano por la misma cola del panel (sin conexión queda guardado en el equipo). */
-const LEG_OPT=['txt_uso_registrar','txt_uso_eliminar','incidencia_registrar','incidencia_eliminar','vac_usar','art18_registrar'];window.LEG_OPT_L=LEG_OPT;
+// 28-dic-2026: TODAS las escrituras de las secciones heredadas van por aquí (antes 8 de ellas esperaban al servidor)
+const LEG_OPT=LEG_ESCR.slice();window.LEG_OPT_L=LEG_OPT;
 const legH=s=>{const m=String(s||'').match(/(-?)(\d+):(\d{2})/);return m?(m[1]?-1:1)*((+m[2])+(+m[3])/60):0;};
 const legHH=n=>(n<0?'-':'')+H(Math.abs(n));
 function legParams(url){const q=new URL(url).searchParams,o={};q.forEach((v,k)=>{if(['action','token','_','pin'].indexOf(k)<0)o[k]=v;});return o;}
 const legResp=o=>Promise.resolve(new Response(JSON.stringify(o),{status:200,headers:{'Content-Type':'application/json'}}));
 function legDiasHab(a,b){let n=0;for(let d=new Date(a+'T12:00:00');d<=new Date(b+'T12:00:00');d.setDate(d.getDate()+1)){const w=d.getDay();if(w&&w<6)n++;}return n;}
 function legEtiqueta(a,p){const n=titulo(p.employee||'');return {txt_uso_registrar:'Tiempo compensatorio · '+n+' '+fds(p.fecha_uso)+' · '+p.horas+' h',txt_uso_eliminar:'Quitar uso de tiempo compensatorio · '+n,
-  incidencia_registrar:'Incidencia · '+n+' '+fds(p.fecha)+' · '+(p.tipo||''),incidencia_eliminar:'Deshacer incidencia · '+n+' '+fds(p.fecha),vac_usar:'Vacaciones · '+n+' '+fds(p.desde)+' a '+fds(p.hasta),art18_registrar:'Permiso Art. 18 · '+n+' '+fds(p.fecha)+' · '+p.horas+' h'}[a]||a;}
+  incidencia_registrar:'Incidencia · '+n+' '+fds(p.fecha)+' · '+(p.tipo||''),incidencia_eliminar:'Deshacer incidencia · '+n+' '+fds(p.fecha),vac_usar:'Vacaciones · '+n+' '+fds(p.desde)+' a '+fds(p.hasta),art18_registrar:'Permiso Art. 18 · '+n+' '+fds(p.fecha)+' · '+p.horas+' h',art18_eliminar:'Quitar permiso Art. 18 · '+n,
+  vac_resolucion:'Resolución de vacaciones · '+n+' N° '+(p.num||'')+' ('+(p.dias||'')+' días)',vac_resolucion_eliminar:'Eliminar resolución de vacaciones · '+n,vac_uso_eliminar:'Deshacer uso de vacaciones · '+n,
+  txt_ajuste_guardar:'Ajuste de tiempo compensatorio · '+n+' · '+(p.ciclo||'').replace('_a_',' a ')+' → '+(p.tiempo||''),txt_ajuste_eliminar:'Deshacer ajuste de T.C. · '+n+' · '+(p.ciclo||'').replace('_a_',' a '),
+  txt_cap_guardar:'Tope de pago · '+n+' · '+(p.ciclo||'').replace('_a_',' a ')+' → '+(p.horas||'automático'),empalme_guardar:'Saldo anterior de T.C. · '+n+' · '+(p.horas||0)+' h'}[a]||a;}
 function legOptimista(a,p){
   const P=R.pers[norm(p.employee||'')];if(!P)return {};const hoy=sello().slice(0,10),yo=titulo(R.S.nombre);
   if(a==='txt_uso_registrar'&&P.txt){const h=+p.horas||0;(P.txt.usos_detalle=P.txt.usos_detalle||[]).push({fecha_uso:p.fecha_uso,horas_usadas:h,estado:p.fecha_uso>hoy?'PLANIFICADO':'TOMADO',nota:(p.nota?p.nota+' · ':'')+'enviando…',aprobado_por:yo,_pend:1});
@@ -2403,6 +2431,17 @@ function legOptimista(a,p){
   if(a==='incidencia_eliminar'&&P.incidencias){const L=P.incidencias.incidencias||[],i=L.findIndex(x=>x.fecha===p.fecha&&!/biom/i.test(x.origen||''));if(i>=0){L.splice(i,1);P.incidencias.total=Math.max(0,(P.incidencias.total||1)-1);}}
   if(a==='vac_usar'&&P.vacaciones){const n=legDiasHab(p.desde,p.hasta),V=P.vacaciones;(V.periodos=V.periodos||[]).push({desde:p.desde,hasta:p.hasta,dias:n,notas:(p.nota?p.nota+' · ':'')+'enviando…'});
     V.total_disponibles=(+V.total_disponibles||0)-n;V.total_tomados=(+V.total_tomados||0)+n;return {dias:n};}
+  // ── Resto de escrituras heredadas (28-dic-2026): se reflejan en pantalla al instante ──
+  if(a==='art18_eliminar'&&P.art18){(P.art18.bloques||[]).forEach(b=>{const L=b.permisos||[],i=L.findIndex(x=>String(x.id)===String(p.id));if(i>=0){const h=+L[i].horas||0;L.splice(i,1);b.horas_usadas=(+b.horas_usadas||0)-h;b.horas_restantes=(+b.horas_restantes||0)+h;b.excedido=b.horas_restantes<0;}});}
+  if(a==='vac_resolucion'&&P.vacaciones){const V=P.vacaciones,d=+p.dias||0;(V.resoluciones=V.resoluciones||[]).push({num:p.num,anio:p.anio,otorgados:d,consumidos:0,disponibles:d,nota:'enviando…'});
+    V.resoluciones.sort((x,y)=>String(x.anio).localeCompare(String(y.anio)));V.total_disponibles=(+V.total_disponibles||0)+d;}
+  if(a==='vac_resolucion_eliminar'&&P.vacaciones){const L=P.vacaciones.resoluciones||[],i=L.findIndex(x=>String(x.id)===String(p.id));if(i>=0){P.vacaciones.total_disponibles=(+P.vacaciones.total_disponibles||0)-(+L[i].disponibles||0);L.splice(i,1);}}
+  if(a==='vac_uso_eliminar'&&P.vacaciones){const V=P.vacaciones,L=V.periodos||[],i=L.findIndex(x=>String(x.id)===String(p.id));if(i>=0){const n=+L[i].dias||0;L.splice(i,1);V.total_disponibles=(+V.total_disponibles||0)+n;V.total_tomados=(+V.total_tomados||0)-n;}}
+  if(a==='txt_ajuste_guardar'&&P.txt){const m=(P.txt.movimientos||[]).find(x=>x.ciclo===p.ciclo);if(m){m.generado_hhmm=p.tiempo;m.origen=p.origen||m.origen;m.ajustado=true;}}
+  if(a==='txt_ajuste_eliminar'&&P.txt){const m=(P.txt.movimientos||[]).find(x=>x.ciclo===p.ciclo);if(m){m.generado_hhmm=m.generado_bio_hhmm||m.generado_hhmm;m.origen='BIO';m.ajustado=false;}}
+  if(a==='txt_cap_guardar'&&P.txt){const m=(P.txt.movimientos||[]).find(x=>x.ciclo===p.ciclo);if(m)m.cap_pago=p.horas===''||p.horas==null?null:+p.horas;}
+  if(a==='empalme_guardar'&&P.txt){const T=P.txt;T.empalme_horas=+p.horas||0;T.empalme_fecha_corte=p.fecha_corte||T.empalme_fecha_corte;T.empalme_justificacion=p.justificacion||'';T.empalme_registrado=true;T.empalme_registrado_por=yo;
+    const L=T.movimientos=T.movimientos||[];let m=L.find(x=>x.tipo==='APERTURA');if(!m){m={tipo:'APERTURA',ciclo:'',origen:'LISTAS'};L.unshift(m);}m.fecha=T.empalme_fecha_corte;m.generado_hhmm=legHH(T.empalme_horas);}
   if(a==='art18_registrar'&&P.art18){const h=+p.horas||0,b=(P.art18.bloques||[]).find(x=>p.fecha>=x.desde&&p.fecha<=x.hasta);
     if(b){(b.permisos=b.permisos||[]).push({fecha:p.fecha,horas:h,nota:(p.nota?p.nota+' · ':'')+'enviando…',autorizado_por:yo});b.horas_usadas=(+b.horas_usadas||0)+h;b.horas_restantes=(+b.horas_restantes||0)-h;b.excedido=b.horas_restantes<0;}}
   return {};
@@ -2421,7 +2460,7 @@ function legRefrescar(emp){
     if(url.indexOf(GAS)!==0||!m||LEG_ESCR.indexOf(m[1])<0||(o&&o.__cola)) return f0(u,o);
     const a=m[1];
     if(LEG_OPT.indexOf(a)>=0&&R.S){
-      const p=legParams(url);
+      const p=legParams(url);if(!p.employee&&window.EMP_ACTUAL)p.employee=EMP_ACTUAL;   // algunas llamadas viejas no mandaban la persona
       if(a==='txt_uso_registrar'&&!p.forzar){const P=R.pers[norm(p.employee||'')],sd=P&&P.txt&&P.txt.movimientos?txtVig(P.txt,String(p.fecha_uso||'').slice(0,10)||undefined).saldo:null;   // Art. 100: solo cuenta lo vigente en la fecha del uso
         if(sd!=null&&(+p.horas||0)>sd+1e-9)return legResp({ok:false,sobregiro:true,error:'Excede el tiempo vigente en esa fecha ('+legHH(sd)+' h). El tiempo vencido por el Art. 100 no se puede usar.'});}
       const x=legOptimista(a,p);
