@@ -335,8 +335,18 @@ const ssGet=(k)=>{try{const v=sessionStorage.getItem(k);return v?JSON.parse(v):n
 const ssSet=(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v));}catch(_){}};
 function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms||2600);}
 function gasUrl(action,p){const q=new URLSearchParams(Object.assign({action,token:TOKEN},p||{}));q.set('_',Date.now());return GAS+'?'+q.toString();}
-async function gas(action,p,ms){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||60000);
+async function gas(action,p,ms){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||60000);ultGas=Date.now();
   try{const r=await fetch(gasUrl(action,p),{signal:ctl.signal,__cola:1});return await r.json();}finally{clearTimeout(t);}}   // __cola: el envío de la cola no se intercepta
+/* ── Servidor despierto (28-dic-2026) ─────────────────────────────────────
+   Medido: el trabajo del servidor al entrar es 0.2–0.35 s y una llamada «caliente» tarda 1.6–2 s,
+   pero la primera llamada después de unos minutos sin uso tardó 13.7 s: Apps Script tiene que volver a
+   cargar todo el proyecto (arranque en frío). Por eso: apenas abre la página se despierta el servidor
+   (mientras la persona escribe su PIN), y mientras el panel está abierto se mantiene despierto. */
+let ultGas=0;
+function despertar(forzar){if(!forzar&&Date.now()-ultGas<4*60000)return;ultGas=Date.now();try{fetch(gasUrl('v3_ping',{}),{__cola:1}).catch(()=>{});}catch(_){}}
+despertar(true);
+setInterval(()=>{if(document.visibilityState==='visible')despertar();},60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')despertar();});
 async function jget(ruta){const r=await fetch(BASE+ruta+(ruta.indexOf('?')<0?'?':'&')+'v='+Date.now(),{cache:'no-cache'});if(!r.ok)throw new Error('No se pudo leer '+ruta);return r.json();}
 
 /* ── Estado de la aplicación ── */
