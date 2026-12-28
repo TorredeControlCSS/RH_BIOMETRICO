@@ -1113,7 +1113,8 @@ const lisCiclo=f=>{const d=new Date(f+'T12:00:00');if(d.getDate()<16)d.setMonth(
 const lisHH=v=>/^\d{2}:\d{2}$/.test(v||'')?v:'';
 function lisArmar(j){
   const L=lisEstado();L.res=j;
-  L.filas=j.personas.map(p=>{const f=p.fila||{};return {n:p.nombre,leido:f.leido||'',e:lisHH(f.entrada),as:lisHH(f.alm_sal),ar:lisHH(f.alm_reg),s:lisHH(f.salida),nov:f.nov||'',crudo:f.crudo||[],conf:f.conf||{},tachado:!!f.tachado,vacia:!p.fila};});
+  L.filas=j.personas.map(p=>{const f=p.fila||{};return {n:p.nombre,leido:f.leido||'',e:lisHH(f.entrada),as:lisHH(f.alm_sal),ar:lisHH(f.alm_reg),s:lisHH(f.salida),nov:f.nov||'',crudo:f.crudo||[],conf:f.conf||{},tachado:!!f.tachado,vacia:!p.fila,o:p.fila&&p.fila.orden!=null?p.fila.orden:999};})
+    .sort((a,b)=>a.o-b.o);   // en el mismo orden que la hoja; quienes no aparecen, al final
   L.sueltas=(j.sin_identificar||[]).map(f=>({leido:f.leido||'',e:lisHH(f.entrada),as:lisHH(f.alm_sal),ar:lisHH(f.alm_reg),s:lisHH(f.salida),nov:f.nov||'',crudo:f.crudo||[],conf:f.conf||{}}));
   if(j.fecha_leida&&!L.fecha)L.fecha=j.fecha_leida;
 }
@@ -1153,7 +1154,7 @@ function lisRevision(L){
     '</tbody></table>';
   if(L.sueltas.length)h+='<div class="banner w" style="margin-top:10px"><span><b>'+L.sueltas.length+' fila'+(L.sueltas.length>1?'s':'')+' de la lista no coincide'+(L.sueltas.length>1?'n':'')+' con nadie del grupo.</b> Si es alguien del grupo, asígnela; si no lo es (personal de otro departamento), déjela sin asignar y avise a RH.</span></div>'+
     '<table class="lisg"><tbody>'+L.sueltas.map((r,i)=>'<tr><td><b>'+esc(r.leido||'(sin nombre)')+'</b><span class="ley">'+esc([r.e,r.s].filter(Boolean).join(' – ')||r.nov||'sin horas')+'</span></td><td><select data-lisasig="'+i+'"><option value="">Asignar a…</option>'+libres.map(n=>'<option value="'+esc(n)+'">'+esc(titulo(n))+'</option>').join('')+'</select></td></tr>').join('')+'</tbody></table>';
-  h+='<div class="wl" style="margin-top:10px">Las novedades (vacaciones, T.C., Art. 18, incapacidad) se siguen registrando en la ficha de cada persona; aquí quedan como nota de lo que dice la lista. Al guardar, las horas se recalculan en 1 a 3 minutos.</div>'+
+  h+='<div class="wl" style="margin-top:10px">Las novedades (vacaciones, T.C., Art. 18, incapacidad) se siguen registrando en la ficha de cada persona; aquí quedan como nota de lo que dice la lista. Al guardar, las horas se recalculan en 1 a 3 minutos (si el reloj de ese ciclo ya está cargado; si no, entran solas cuando RH lo cargue).</div>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button class="btn ghost" type="button" id="lisDescartar">Descartar</button><button class="btn good" type="button" id="lisGuardar"'+(L.fecha?'':' disabled')+'>Guardar lista del '+(L.fecha?fds(L.fecha):'…')+'</button></div>'+
     '</div></div></div>';
   return h;
@@ -1184,7 +1185,7 @@ function lisGuardar(){
   (L.est||(L.est={}))[L.fecha]={n:filas.length,quien:R.S.nombre,ts:sello()};
   filas.forEach(r=>{const g=gente(R.dep).find(p=>norm(p.n)===norm(r.n));if(g)delete R.pers[norm(g.jn||g.n)];});
   L.res=null;L.filas=null;L.sueltas=[];L.foto='';
-  toast('Lista guardada'+(sinSal?' · '+sinSal+' sin hora de salida':'')+'. Las horas se recalculan en 1 a 3 minutos.',5000);
+  toast('Lista guardada'+(sinSal?' · '+sinSal+' sin hora de salida':'')+(L.fecha<=R.D.ciclo.to?'. Las horas se recalculan en 1 a 3 minutos.':'. Entra al cálculo cuando RH cargue el reloj de ese ciclo.'),5000);
   setTimeout(()=>{if(R.lis&&R.lis.dep===R.dep){R.lis.est=null;if(R.tab==='lis')render();}},8000);
   render();
 }
