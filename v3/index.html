@@ -542,7 +542,7 @@ function tabs(){
   const n=nivel(),L=esLista(R.dep)?[['lis','Listas físicas']]:[];
   if(n==='SECRETARIA')return L.concat([['res','Por resolver'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
   if(n==='JEFE')return [['aut','Por autorizar']].concat(L,[['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
-  return [['ava','Avance del ciclo'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']]);
+  return [['ava','Avance del ciclo'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
 }
 
 /* ══ Render ═════════════════════════════════════════════════════ */
@@ -564,8 +564,8 @@ function render(){
   const nPend=R.dep?porResolver(R.dep).filter(x=>x.abierto).length:0;
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
   $('tabs').innerHTML='<div class="tabsc">'+T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
-    (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
-  const V={lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
+    (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+(t[0]==='adm'&&solPend().length?'<span class="n">'+solPend().length+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
+  const V={adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=avisoCiclo()+barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
 }
@@ -586,7 +586,7 @@ function llaveCiclo(abrir){
   setTimeout(refrescarSesion,4000);
 }
 function barra(){
-  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol')return '';
+  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm')return '';
   const S=R.S;let sel='';
   if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')</option>').join('')+'</select>';
   else sel='<span class="fixed">'+esc(titulo(R.dep))+'</span>';
@@ -759,6 +759,9 @@ function resolverSolicitud(id,dec){
 /* ── Personal + ficha ── */
 function vPersonal(){
   if(!R.dep)return sinDep();
+  return solCard(R.dep)+vPersonalBase();
+}
+function vPersonalBase(){
   const q=norm(R.filtro);
   const G=gente(R.dep).filter(p=>!q||norm(p.n+' '+p.ced+' '+p.num).indexOf(q)>=0);
   const tot=k=>G.reduce((s,p)=>s+p[k],0);
@@ -779,7 +782,8 @@ function vFicha(){
   else if(R.ft==='via')cuerpo=fViaticos(p);
   else{cuerpo='<div id="legSlot"></div>';const e=p.jn||p.n,f=R.ft;Promise.resolve().then(()=>legMontar(e,f));}
   return '<div class="card"><div class="fhead"><div><button class="btn ghost sm" type="button" id="volver">← Volver</button></div>'+
-    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>'+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small><button class="btn pri sm" type="button" id="bTEfic">Planilla T.E.</button></div></div>'+
+    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>'+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small><button class="btn pri sm" type="button" id="bTEfic">Planilla T.E.</button>'+(!soloLectura()&&!p.baja&&!apruebaP()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+'</div></div>'+
+    (R.open['baja_'+clave(p.n)]?'<div style="padding:10px 14px;border-bottom:1px solid var(--line)">'+solForm('baja_'+clave(p.n),R.dep,{nombre:p.n},'BAJA')+'</div>':'')+
     '<div class="ft">'+ft.map(t=>'<button type="button" data-ft="'+t[0]+'" class="'+(R.ft===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+cuerpo+'</div>';
 }
 function fAsistencia(p){
@@ -1233,14 +1237,16 @@ function lisRevision(L){
   if(otraFecha)h+='<div class="banner w" style="margin:12px 14px 0"><span>La lista dice <b>'+fds(j.fecha_leida)+'</b> y usted eligió <b>'+fds(L.fecha)+'</b>.</span><button class="btn ghost sm" type="button" id="lisUsarFecha">Usar '+fds(j.fecha_leida)+'</button></div>';
   h+='<div class="lisrev"><div class="lisfoto'+(L.zoom?' zoom':'')+'" id="lisFotoBox"><img src="'+L.foto+'" alt="Foto de la lista"></div><div style="overflow:auto">'+
     '<table class="lisg"><thead><tr><th>Colaborador</th><th>Entrada</th><th>Alm. salida</th><th>Alm. regreso</th><th>Salida</th><th>Novedad</th></tr></thead><tbody>'+
-    L.filas.map((r,i)=>'<tr data-lisi="'+i+'" class="'+(r.vacia?'vacia':'')+'"><td><b>'+esc(titulo(r.n))+'</b><span class="ley">'+(r.vacia?'no aparece en la lista leída':'escrito: '+esc(r.leido)+((r.conf.nombre||1)<LIS_DUDA?' · <b style="color:var(--warn)">confirme el nombre</b>':''))+'</span></td>'+
+    L.filas.map((r,i)=>'<tr data-lisi="'+i+'" class="'+(r.vacia?'vacia':'')+'"><td><b>'+esc(titulo(r.n))+'</b>'+(r.pend||solPend(R.dep).some(o=>o.tipo==='ALTA'&&norm(o.nombre)===norm(r.n))?' <span class="tag t-rev">alta por aprobar</span>':'')+'<span class="ley">'+(r.vacia?'no aparece en la lista leída':'escrito: '+esc(r.leido)+((r.conf.nombre||1)<LIS_DUDA?' · <b style="color:var(--warn)">confirme el nombre</b>':''))+'</span></td>'+
       lisCelda(r,'e',0,r.conf.entrada)+lisCelda(r,'as',1,r.conf.almuerzo)+lisCelda(r,'ar',2,r.conf.almuerzo)+lisCelda(r,'s',3,r.conf.salida)+
       '<td><input class="nov" data-lis="nov" value="'+esc(r.nov)+'" placeholder="Vacaciones, TXT…"></td></tr>').join('')+
     '</tbody></table>';
   if(L.sueltas.length)h+='<div class="banner w" style="margin-top:10px"><span><b>'+L.sueltas.length+' fila'+(L.sueltas.length>1?'s':'')+' de la lista no coincide'+(L.sueltas.length>1?'n':'')+' con nadie del grupo.</b> '+
-    (libres.length?'Si la lectura confundió el nombre, asígnela a la persona correcta.':'Las '+L.filas.length+' personas del grupo ya tienen su fila, así que esta persona <b>no está registrada en el grupo '+esc(titulo(R.dep))+'</b>. Esa fila no se guarda: avise a RH para agregarla al padrón y al grupo, y vuelva a subir la lista.')+'</span></div>'+
+    (libres.length?'Si la lectura confundió el nombre, asígnela a la persona correcta. Si es alguien nuevo, ':'Las '+L.filas.length+' personas del grupo ya tienen su fila: esta persona <b>no está en el grupo '+esc(titulo(R.dep))+'</b>. ')+'Pida su alta con el botón: su fila pasa a la lista como «por aprobar» y se guarda con las demás; sus horas entran al cálculo cuando se apruebe.'+'</span></div>'+
     '<table class="lisg"><tbody>'+L.sueltas.map((r,i)=>'<tr><td><b>'+esc(r.leido||'(sin nombre)')+'</b><span class="ley">'+esc([r.e,r.s].filter(Boolean).join(' – ')||r.nov||'sin horas')+'</span></td><td>'+
-      (libres.length?'<select data-lisasig="'+i+'"><option value="">Asignar a…</option>'+libres.map(n=>'<option value="'+esc(n)+'">'+esc(titulo(n))+'</option>').join('')+'</select>':'<span class="tag t-gr">No está en el grupo · no se guarda</span>')+'</td></tr>').join('')+'</tbody></table>';
+      (libres.length?'<select data-lisasig="'+i+'"><option value="">Asignar a…</option>'+libres.map(n=>'<option value="'+esc(n)+'">'+esc(titulo(n))+'</option>').join('')+'</select> ':'')+
+      '<button class="btn ghost sm" type="button" data-solalta="'+i+'">'+(R.open['lis_'+i]?'Cerrar':(apruebaP()?'Agregar a ':'Solicitar alta en ')+esc(titulo(R.dep)))+'</button></td></tr>'+
+      (R.open['lis_'+i]?'<tr><td colspan="2">'+solForm('lis_'+i,R.dep,{nombre:titulo(limpiarNom(r.leido)),motivo:'Firma la lista de '+titulo(R.dep),directo:apruebaP()})+'</td></tr>':'')).join('')+'</tbody></table>';
   h+='<div class="wl" style="margin-top:10px">Las novedades (vacaciones, T.C., Art. 18, incapacidad) se siguen registrando en la ficha de cada persona; aquí quedan como nota de lo que dice la lista. Al guardar, las horas se recalculan en 1 a 3 minutos (si el reloj de ese ciclo ya está cargado; si no, entran solas cuando RH lo cargue).</div>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button class="btn ghost" type="button" id="lisDescartar">Descartar</button><button class="btn good" type="button" id="lisGuardar"'+(L.fecha?'':' disabled')+'>Guardar lista del '+(L.fecha?fds(L.fecha):'…')+'</button></div>'+
     '</div></div></div>';
@@ -1309,6 +1315,111 @@ document.addEventListener('input',e=>{
   if(r.vacia&&e.target.value)r.vacia=false;if(k!=='nov')(r.ok=r.ok||{})[k]=true;   // la secretaria la corrigió: queda como revisada
   const td=e.target.closest('td');if(td&&td.classList.contains('duda')){td.classList.remove('duda');const l=td.querySelector('.ley');if(l)l.remove();}
 });
+
+/* ══ Altas y bajas de personal (28-dic-2026) ════════════════════════
+   La secretaria pide; aprueban la Lic. Blanca Álvarez o el Ing. Alberto Maitin (pestaña Administrar personal).
+   Todo va por la cola: se ve al instante y el servidor lo registra detrás. La cédula es la identidad. */
+const apruebaP=()=>!!(R.S&&R.S.aprueba_personal);
+const solP=()=>(R.S&&R.S.personal_sol)||[];
+const solPend=d=>solP().filter(o=>o.estado==='POR_APROBAR'&&(!d||o.depto===d));
+const cedOk=c=>/^(\d{1,2}|PE|E|N|\d{1,2}PI|\d{1,2}AV)-\d{1,4}-\d{1,6}$/.test(String(c||'').toUpperCase().replace(/\s+/g,''));
+const limpiarNom=n=>String(n||'').replace(/^\s*(lic|licdo|licda|lcdo|lcda|ing|dr|dra)\.?\s+/i,'').trim();
+function solForm(fid,dep,pre,tipo){pre=pre||{};tipo=tipo||'ALTA';
+  return '<form class="fix solf" data-solf="'+fid+'" data-dep="'+esc(dep)+'" data-tipo="'+tipo+'">'+
+    '<label class="wide">Nombre y apellido<input name="nombre" value="'+esc(pre.nombre||'')+'" required'+(tipo==='BAJA'?' readonly':'')+'></label>'+
+    (tipo==='ALTA'?'<label>Cédula<input name="cedula" value="'+esc(pre.cedula||'')+'" placeholder="8-123-4567" required></label><label>Cargo<input name="cargo" value="'+esc(pre.cargo||'')+'"></label><label>N° de funcionario<input name="num" value="'+esc(pre.num||'')+'"></label>'+
+      (pre.directo?'<label>Salario (B/.)<input name="salario" inputmode="decimal" value="'+esc(pre.salario||'')+'"></label>':''):'')+
+    '<label class="wide">Motivo'+(tipo==='BAJA'?'':' (opcional)')+'<input name="motivo" value="'+esc(pre.motivo||'')+'" placeholder="'+(tipo==='BAJA'?'Ej.: traslado, renuncia, jubilación':'Ej.: firma la lista de Farmacéuticos, nombramiento nuevo')+'"'+(tipo==='BAJA'?' required':'')+'></label>'+
+    '<div class="aviso">'+(pre.directo?'Usted aprueba: la persona queda en el padrón al guardar.':'La aprueban la Lic. Blanca Álvarez o el Ing. Alberto Maitin. '+(tipo==='ALTA'?'Mientras tanto la persona aparece «por aprobar»: sus listas se guardan, pero sus horas entran al cálculo cuando se apruebe.':'Hasta que se apruebe la persona sigue activa.'))+'</div>'+
+    '<button class="btn pri sm" type="submit">'+(pre.directo?'Agregar al padrón':tipo==='ALTA'?'Enviar solicitud de alta':'Enviar solicitud de baja')+'</button> <button class="btn ghost sm" type="button" data-solcancel="'+fid+'">Cancelar</button></form>';}
+function solEnviar(f){
+  const g=n=>(f.querySelector('[name="'+n+'"]')||{}).value||'';const tipo=f.dataset.tipo,dep=f.dataset.dep,nombre=limpiarNom(g('nombre')),ced=g('cedula').toUpperCase().replace(/\s+/g,'');
+  if(nombre.split(/\s+/).length<2){toast('Escriba nombre y apellido.');return;}
+  if(tipo==='ALTA'&&!cedOk(ced)){toast('La cédula debe tener el formato 8-123-4567.');return;}
+  if(tipo==='BAJA'&&!g('motivo').trim()){toast('Escriba el motivo de la baja.');return;}
+  if(tipo==='ALTA'){const ya=Object.keys(R.S.personas||{}).map(d=>((R.S.personas[d]||[]).find(x=>String(x.ced).toUpperCase()===ced)||null)&&d).filter(Boolean)[0];
+    if(ya){toast('Esa cédula ya está en el padrón ('+titulo(ya)+'). Pida el cambio a RH.',6000);return;}}
+  const id='SP'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),pers=tipo==='BAJA'?gente(dep).find(x=>x.n===nombre||norm(x.n)===norm(nombre)):null;
+  const o={id,tipo,estado:apruebaP()?'APROBADA':'POR_APROBAR',nombre:norm(nombre),cedula:tipo==='ALTA'?ced:(pers&&pers.ced)||'',cargo:g('cargo').toUpperCase(),num:g('num'),sal:g('salario'),depto:dep,motivo:g('motivo'),solicito:R.S.nombre,ts:sello()};
+  (R.S.personal_sol=R.S.personal_sol||[]).unshift(o);
+  encolar('v3_personal_solicitar',{id,tipo,depto:dep,nombre:o.nombre,cedula:o.cedula,cargo:o.cargo,num:o.num,salario:o.sal,motivo:o.motivo},(tipo==='ALTA'?'Alta':'Baja')+' de '+titulo(nombre)+' · '+titulo(dep));
+  if(apruebaP()&&tipo==='ALTA')(R.S.personas[dep]=R.S.personas[dep]||[]).push({n:o.nombre,k:norm(o.nombre),ced:o.cedula,num:o.num,cargo:o.cargo,estado:'ACTIVO',sal:+o.sal||0});
+  const L=R.lis;if(L&&L.filas&&f.dataset.solf.indexOf('lis_')===0){const i=+f.dataset.solf.slice(4),r=L.sueltas[i];
+    if(r){L.filas.push({n:o.nombre,leido:r.leido,e:r.e,as:r.as,ar:r.ar,s:r.s,nov:r.nov,crudo:r.crudo||[],conf:Object.assign({},r.conf,{nombre:1}),tachado:false,vacia:false,pend:1,o:998});L.sueltas.splice(i,1);}}
+  delete R.open[f.dataset.solf];render();
+  toast(apruebaP()?'Agregado al padrón.':(tipo==='ALTA'?'Solicitud de alta enviada a la Lic. Blanca Álvarez y al Ing. Maitin.':'Solicitud de baja enviada.'),5000);
+}
+const solEstTag=o=>o.estado==='POR_APROBAR'?'<span class="tag t-rev">Por aprobar</span>':o.estado==='APROBADA'?'<span class="tag t-ok">Aprobada</span>':'<span class="tag t-bad">Rechazada</span>';
+function solCard(dep){
+  const P=solPend(dep),H=solP().filter(o=>o.depto===dep&&o.estado!=='POR_APROBAR').slice(0,5),fid='sol_'+clave(dep),ro=soloLectura();
+  if(ro&&!P.length)return '';
+  return '<div class="card"><h2>Altas y bajas de personal <small>'+(P.length?P.length+' por aprobar':'para sumar a alguien que no está en el padrón')+'</small>'+(ro||apruebaP()?'':'<button class="btn ghost sm" type="button" data-abrir="'+fid+'">'+(R.open[fid]?'Cerrar':'Solicitar alta')+'</button>')+'</h2>'+
+    (R.open[fid]?'<div style="padding:10px 14px">'+solForm(fid,dep,{})+'</div>':'')+
+    (P.length||H.length?'<table><tbody>'+P.concat(H).map(o=>'<tr><td><b>'+esc(titulo(o.nombre))+'</b><span class="wl">'+esc([o.tipo==='ALTA'?'Alta':'Baja',o.cedula,o.cargo].filter(Boolean).join(' · '))+'</span></td><td>'+esc(o.motivo||'')+'</td><td>'+solEstTag(o)+'<span class="wl">'+esc(o.estado==='POR_APROBAR'?'pidió '+titulo(o.solicito||'')+' · '+String(o.ts||'').slice(0,16):titulo(String(o.reviso||'').split(' · ')[0])+(o.nota?' · '+o.nota:''))+'</span></td></tr>').join('')+'</tbody></table>':'')+'</div>';
+}
+/* Pestaña de quienes aprueban */
+R.adm={q:'',edit:null};
+function vAdmPersonal(){
+  if(!apruebaP())return '<div class="card"><div class="empty">Solo la Lic. Blanca Álvarez o el Ing. Alberto Maitin administran el personal.</div></div>';
+  const P=solPend(),H=solP().filter(o=>o.estado!=='POR_APROBAR').slice(0,15);
+  const deps=(R.S.deps||[]).slice().sort();
+  let h='<div class="banner'+(P.length?' w':' ok')+'"><span><b>'+(P.length?P.length+' solicitud'+(P.length>1?'es':'')+' de personal por aprobar':'No hay solicitudes de personal pendientes')+'</b> · las secretarias piden altas y bajas; usted las aprueba aquí. Puede corregir los datos antes de aprobar.</span></div>';
+  h+='<div class="card"><h2>Por aprobar</h2>'+(P.length?P.map(o=>{const pa=(o.parecidos||[]);
+    return '<form class="fix solap" data-solap="'+esc(o.id)+'"><div style="flex-basis:100%"><b>'+(o.tipo==='ALTA'?'Alta':'Baja')+' · '+esc(titulo(o.depto))+'</b> <span class="wl">pidió '+esc(titulo(o.solicito||''))+' · '+esc(String(o.ts||'').slice(0,16))+(o.motivo?' · «'+esc(o.motivo)+'»':'')+'</span></div>'+
+      '<label class="wide">Nombre<input name="nombre" value="'+esc(o.nombre)+'"'+(o.tipo==='BAJA'?' readonly':'')+'></label>'+
+      (o.tipo==='ALTA'?'<label>Cédula<input name="cedula" value="'+esc(o.cedula)+'"></label><label>Cargo<input name="cargo" value="'+esc(o.cargo||'')+'"></label><label>N° funcionario<input name="num" value="'+esc(o.num||'')+'"></label><label>Salario (B/.)<input name="salario" inputmode="decimal" value="'+esc(o.sal||'')+'" placeholder="para la rata de horas extra"></label>':'<label>Cédula<input value="'+esc(o.cedula||'')+'" readonly></label>')+
+      (pa.length?'<div class="aviso" style="flex-basis:100%"><b>'+(pa.some(x=>x.igual)?'Esta cédula ya existe':'Nombres parecidos en el padrón')+':</b> '+pa.map(x=>esc(titulo(x.n))+' ('+esc(x.ced||'sin cédula')+', '+esc(titulo(x.dep||''))+(x.est==='BAJA'?', de baja':'')+')').join(' · ')+'. Revise que no sea la misma persona escrita distinto.</div>':'')+
+      '<label class="wide">Nota (opcional)<input name="nota" placeholder="la ve quien pidió"></label>'+
+      '<button class="btn good sm" type="submit" data-dec="APROBADA">Aprobar</button> <button class="btn warn sm" type="submit" data-dec="RECHAZADA">Rechazar</button></form>';}).join(''):'<div class="empty">Sin solicitudes pendientes.</div>')+'</div>';
+  // Directorio editable
+  const q=norm(R.adm.q),todos=[];Object.keys(R.S.personas||{}).forEach(d=>(R.S.personas[d]||[]).forEach(x=>todos.push(Object.assign({dep:d},x))));
+  const F=q?todos.filter(x=>norm(x.n+' '+x.ced+' '+x.num+' '+x.dep).indexOf(q)>=0).slice(0,40):[];
+  h+='<div class="card"><h2>Padrón <small>'+todos.length+' personas · busque para editar cargo, N°, salario, grupo o estado</small><button class="btn ghost sm" type="button" data-abrir="adm_alta">'+(R.open.adm_alta?'Cerrar':'Agregar persona')+'</button></h2>'+
+    (R.open.adm_alta?'<div style="padding:10px 14px"><label style="font-size:13px">Grupo o departamento <select id="admDep">'+deps.map(d=>'<option'+(d===(R.adm.dep||R.dep)?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+'</option>').join('')+'</select></label>'+solForm('adm_alta',R.adm.dep||R.dep||deps[0],{directo:1})+'</div>':'')+
+    '<div class="bar" style="padding:10px 14px;margin:0"><input id="admBusca" placeholder="Nombre, cédula, N° de funcionario o departamento" value="'+esc(R.adm.q)+'" style="flex:1"></div>'+
+    (q?(F.length?'<table><thead><tr><th>Colaborador</th><th>Cargo</th><th>N° funcionario</th><th class="r">Salario</th><th>Grupo / depto.</th><th>Estado</th><th></th></tr></thead><tbody>'+F.map(x=>{const ed=R.adm.edit===x.ced;
+      if(!ed)return '<tr><td><b>'+esc(titulo(x.n))+'</b><span class="wl">'+esc(x.ced||'sin cédula')+'</span></td><td>'+esc(x.cargo||'—')+'</td><td class="m">'+esc(x.num||'—')+'</td><td class="r m">'+(+x.sal?B(+x.sal):'—')+'</td><td>'+esc(titulo(x.dep))+'</td><td>'+(x.estado==='BAJA'?'<span class="tag t-gr">Baja</span>':'<span class="tag t-ok">Activo</span>')+'</td><td>'+(x.ced?'<button class="btn ghost sm" type="button" data-admed="'+esc(x.ced)+'">Editar</button>':'')+'</td></tr>';
+      return '<tr><td colspan="7"><form class="fix admf" data-admf="'+esc(x.ced)+'"><div style="flex-basis:100%"><b>'+esc(titulo(x.n))+'</b> <span class="wl">'+esc(x.ced)+'</span></div><label>Cargo<input name="cargo" value="'+esc(x.cargo||'')+'"></label><label>N° funcionario<input name="num" value="'+esc(x.num||'')+'"></label><label>Salario (B/.)<input name="salario" inputmode="decimal" value="'+esc(+x.sal||'')+'"></label>'+
+        '<label>Grupo / depto.<select name="grupo">'+deps.map(d=>'<option'+(d===x.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+'</option>').join('')+'</select></label><label>Estado<select name="estado"><option'+(x.estado!=='BAJA'?' selected':'')+'>ACTIVO</option><option'+(x.estado==='BAJA'?' selected':'')+'>BAJA</option></select></label>'+
+        '<button class="btn pri sm" type="submit">Guardar</button> <button class="btn ghost sm" type="button" data-admed="">Cancelar</button></form></td></tr>';}).join('')+'</tbody></table>':'<div class="empty">Nadie coincide con la búsqueda.</div>'):'')+'</div>';
+  if(H.length)h+='<div class="card"><h2>Resueltas recientemente</h2><table><tbody>'+H.map(o=>'<tr><td><b>'+esc(titulo(o.nombre))+'</b><span class="wl">'+(o.tipo==='ALTA'?'Alta':'Baja')+' · '+esc(titulo(o.depto))+'</span></td><td>'+solEstTag(o)+'<span class="wl">'+esc(titulo(String(o.reviso||'').split(' · ')[0]))+(o.nota?' · '+esc(o.nota):'')+'</span></td></tr>').join('')+'</tbody></table></div>';
+  return h;
+}
+function admResolver(f,dec){
+  const g=n=>(f.querySelector('[name="'+n+'"]')||{}).value||'',id=f.dataset.solap,o=solP().find(x=>x.id===id);if(!o)return;
+  if(dec==='APROBADA'&&o.tipo==='ALTA'&&!cedOk(g('cedula'))){toast('Revise la cédula (formato 8-123-4567).');return;}
+  if(dec==='RECHAZADA'&&!g('nota').trim()&&!confirm('¿Rechazar sin nota? Quien pidió no sabrá por qué.'))return;
+  const prm={id,decision:dec,nota:g('nota'),nombre:g('nombre'),cedula:g('cedula'),cargo:g('cargo'),num:g('num'),salario:g('salario')};
+  encolar('v3_personal_resolver',prm,(dec==='APROBADA'?'Aprobar ':'Rechazar ')+(o.tipo==='ALTA'?'alta':'baja')+' de '+titulo(o.nombre));
+  o.estado=dec;o.reviso=R.S.nombre;o.nota=prm.nota;
+  if(dec==='APROBADA'&&o.tipo==='ALTA')(R.S.personas[o.depto]=R.S.personas[o.depto]||[]).push({n:norm(prm.nombre||o.nombre),k:norm(prm.nombre||o.nombre),ced:prm.cedula,num:prm.num,cargo:prm.cargo.toUpperCase(),estado:'ACTIVO',sal:+prm.salario||0});
+  if(dec==='APROBADA'&&o.tipo==='BAJA'){const x=(R.S.personas[o.depto]||[]).find(y=>y.ced===o.cedula||norm(y.n)===norm(o.nombre));if(x)x.estado='BAJA';}
+  render();toast(dec==='APROBADA'?'Aprobada · se aplica en segundo plano':'Rechazada');
+}
+function admGuardar(f){
+  const g=n=>(f.querySelector('[name="'+n+'"]')||{}).value||'',ced=f.dataset.admf;let x=null,dep0='';
+  Object.keys(R.S.personas).forEach(d=>(R.S.personas[d]||[]).forEach(y=>{if(y.ced===ced){x=y;dep0=d;}}));if(!x)return;
+  const prm={cedula:ced,cargo:g('cargo'),num:g('num'),salario:g('salario'),estado:g('estado')};
+  if(g('grupo')!==dep0)prm.grupo=g('grupo');
+  encolar('v3_personal_editar',prm,'Editar padrón · '+titulo(x.n));
+  Object.assign(x,{cargo:prm.cargo.toUpperCase(),num:prm.num,sal:+prm.salario||0,estado:prm.estado});
+  if(prm.grupo){R.S.personas[dep0]=R.S.personas[dep0].filter(y=>y!==x);(R.S.personas[prm.grupo]=R.S.personas[prm.grupo]||[]).push(x);}
+  R.adm.edit=null;render();toast('Guardado · se aplica en segundo plano');
+}
+document.addEventListener('submit',e=>{
+  const f=e.target.closest('form.solf');if(f){e.preventDefault();solEnviar(f);return;}
+  const a=e.target.closest('form.solap');if(a){e.preventDefault();admResolver(a,(e.submitter&&e.submitter.dataset.dec)||'APROBADA');return;}
+  const d=e.target.closest('form.admf');if(d){e.preventDefault();admGuardar(d);return;}
+});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-solcancel],[data-admed],[data-pbaja],[data-solalta]');if(!t)return;
+  if(t.dataset.solcancel!==undefined){delete R.open[t.dataset.solcancel];render();return;}
+  if(t.dataset.admed!==undefined){R.adm.edit=t.dataset.admed||null;render();return;}
+  if(t.dataset.solalta!==undefined){const k='lis_'+t.dataset.solalta;R.open[k]=R.open[k]?undefined:{};if(!R.open[k])delete R.open[k];render();return;}
+  if(t.dataset.pbaja!==undefined){const k='baja_'+clave(t.dataset.pbaja);R.open[k]={n:t.dataset.pbaja};render();return;}
+});
+document.addEventListener('input',e=>{if(e.target.id==='admBusca'){R.adm.q=e.target.value;const pos=e.target.selectionStart;render();const b=$('admBusca');if(b){b.focus();b.setSelectionRange(pos,pos);}}});
+document.addEventListener('change',e=>{if(e.target.id==='admDep'){R.adm.dep=e.target.value;render();}});
 document.addEventListener('click',e=>{
   if(e.target.classList&&e.target.classList.contains('techk'))return;
   const t=e.target.closest('button,tr[data-fic],tr[data-irdep],tr[data-te]');if(!t)return;
