@@ -190,6 +190,7 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 /* ── Listas físicas ── */
 .lisdias{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px}
 .lisdias button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 9px;font:inherit;font-size:13px;cursor:pointer;min-width:62px;text-align:center;line-height:1.2}
+.lissep{flex-basis:100%;font-size:12px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.02em;margin-top:4px}
 .lisdias button small{display:block;font-size:11px;color:var(--muted)}
 .lisdias button.ok{background:var(--good-bg);border-color:#a7dcb9;color:var(--good)}
 .lisdias button.fs{background:#fff8e6}.lisdias button.fs.ok{background:var(--good-bg)}
@@ -1099,13 +1100,16 @@ const LIS_DUDA=0.8;
 function lisEstado(){const L=R.lis||(R.lis={});if(L.dep!==R.dep||L.ciclo!==R.ciclo){Object.assign(L,{dep:R.dep,ciclo:R.ciclo,est:null,cargando:false,fecha:'',foto:'',res:null,filas:null,sueltas:[],leyendo:false,zoom:false});}return L;}
 async function lisCargarEstado(){
   const L=lisEstado();if(L.cargando)return;L.cargando=true;
-  try{const j=await gas('v3_listas',{pin:R.pin,depto:R.dep,desde:R.D.ciclo.from,hasta:R.D.ciclo.to},30000);
+  try{const j=await gas('v3_listas',{pin:R.pin,depto:R.dep,desde:R.D.ciclo.from,hasta:lisHoy()},30000);
     if(j&&j.ok){const e={};(j.filas||[]).forEach(f=>{const x=e[f.fecha]||(e[f.fecha]={n:0,quien:f.confirmo,ts:f.ts,foto:f.foto_id});x.n++;});L.est=e;}
     else L.est=L.est||{};}catch(_){L.est=L.est||{};}
   finally{L.cargando=false;if(R.tab==='lis')render();}
 }
-function lisDias(){const out=[];let d=new Date(R.D.ciclo.from+'T12:00:00');const fin=new Date(R.D.ciclo.to+'T12:00:00'),hoy=sello().slice(0,10);
-  while(d<=fin){const y=d.toISOString().slice(0,10);if(y>hoy)break;if(d.getDay()!==0)out.push(y);d.setDate(d.getDate()+1);}return out;}
+const lisHoy=()=>sello().slice(0,10);
+// Desde el inicio del ciclo vigente hasta hoy: la lista de un día se puede guardar aunque el reloj de ese ciclo aún no se haya cargado
+function lisDias(){const out=[];const d=new Date(R.D.ciclo.from+'T12:00:00'),hoy=lisHoy();
+  while(true){const y=d.toISOString().slice(0,10);if(y>hoy)break;if(d.getDay()!==0)out.push(y);d.setDate(d.getDate()+1);}return out;}
+const lisCiclo=f=>{const d=new Date(f+'T12:00:00');if(d.getDate()<16)d.setMonth(d.getMonth()-1);d.setDate(16);const a=d.toISOString().slice(0,10);const e=new Date(d);e.setMonth(e.getMonth()+1);e.setDate(15);return [a,e.toISOString().slice(0,10)];};
 const lisHH=v=>/^\d{2}:\d{2}$/.test(v||'')?v:'';
 function lisArmar(j){
   const L=lisEstado();L.res=j;
@@ -1119,12 +1123,13 @@ function vListas(){
   const est=L.est||{},dias=lisDias(),hechos=dias.filter(f=>est[f]).length,falta=dias.length-hechos;
   let h='<div class="banner'+(falta?' w':' ok')+'"><span><b>'+(L.est===null?'Revisando las listas guardadas…':falta?falta+' día'+(falta>1?'s':'')+' sin lista guardada':'Todas las listas del ciclo están guardadas')+'</b> · '+esc(titulo(R.dep))+
     ' firma en la lista oficial manuscrita. Tome una foto de la lista del día, el sistema la lee y usted confirma cada hora contra la foto antes de guardar.</span></div>';
-  h+='<div class="card"><h2>Días del ciclo <small>'+hechos+' de '+dias.length+' guardados · toque un día para subir o corregir su lista</small></h2><div class="lisdias">'+
-    dias.map(f=>{const e=est[f],d=new Date(f+'T12:00:00').getDay();return '<button type="button" data-lfecha="'+f+'" class="'+(e?'ok ':'')+(d===6?'fs ':'')+(f===L.fecha?'on':'')+'" title="'+(e?'Guardada por '+esc(titulo(e.quien||''))+' · '+esc(e.ts||''):'Sin lista')+'">'+dia(f)+' '+(+f.slice(8))+'<small>'+(e?'✓ '+e.n+' pers.':'pendiente')+'</small></button>';}).join('')+
+  let cic='';
+  h+='<div class="card"><h2>Listas por día <small>'+hechos+' de '+dias.length+' guardadas · toque un día para subir o corregir su lista</small></h2><div class="lisdias">'+
+    dias.map(f=>{const e=est[f],d=new Date(f+'T12:00:00').getDay(),c=lisCiclo(f),sep=c[0]!==cic?(cic=c[0],'<div class="lissep">Ciclo '+fdl(c[0])+' – '+fdl(c[1])+(c[0]===R.D.ciclo.from?'':' · el reloj de este ciclo aún no se ha cargado')+'</div>'):'';return sep+'<button type="button" data-lfecha="'+f+'" class="'+(e?'ok ':'')+(d===6?'fs ':'')+(f===L.fecha?'on':'')+'" title="'+(e?'Guardada por '+esc(titulo(e.quien||''))+' · '+esc(e.ts||''):'Sin lista')+'">'+dia(f)+' '+(+f.slice(8))+'<small>'+(e?'✓ '+e.n+' pers.':'pendiente')+'</small></button>';}).join('')+
     '</div></div>';
   const fechaTxt=L.fecha?fdl(L.fecha)+' '+L.fecha.slice(0,4):'';
   h+='<div class="card"><h2>Leer una lista'+(L.fecha?' <small>'+dia(L.fecha)+' '+esc(fechaTxt)+'</small>':'')+'</h2><div class="lisup">'+
-    '<label>Fecha de la lista<input type="date" id="lisFecha" value="'+esc(L.fecha)+'" min="'+R.D.ciclo.from+'" max="'+R.D.ciclo.to+'"></label>'+
+    '<label>Fecha de la lista<input type="date" id="lisFecha" value="'+esc(L.fecha)+'" min="'+R.D.ciclo.from+'" max="'+lisHoy()+'"></label>'+
     '<label>Foto de la lista<input type="file" id="lisFoto" accept="image/*" capture="environment"></label>'+
     '<button class="btn pri" type="button" id="lisLeer"'+(L.leyendo?' disabled':'')+'>'+(L.leyendo?'<span class="spin"></span> Leyendo la lista… (10 a 30 s)':'Leer lista')+'</button>'+
     (L.foto&&!L.res&&!L.leyendo?'<span class="wl">Foto lista para leer.</span>':'')+
@@ -1169,7 +1174,7 @@ async function lisLeer(btn){
 }
 function lisGuardar(){
   const L=lisEstado();if(!L.fecha){toast('Elija la fecha de la lista.');return;}
-  if(L.fecha<R.D.ciclo.from||L.fecha>R.D.ciclo.to){toast('La fecha no es de este ciclo.');return;}
+  if(L.fecha<R.D.ciclo.from||L.fecha>lisHoy()){toast('La fecha está fuera del período abierto ('+fds(R.D.ciclo.from)+' a hoy).');return;}
   const filas=L.filas.filter(r=>r.e||r.s||r.as||r.ar||r.nov).map(r=>({n:r.n,e:r.e,as:r.as,ar:r.ar,s:r.s,nov:r.nov,leido:r.leido}));
   if(!filas.length){toast('No hay horas ni novedades para guardar.');return;}
   const sinSal=filas.filter(r=>r.e&&!r.s).length,raras=filas.filter(r=>r.e&&r.s&&r.s<=r.e).length;
