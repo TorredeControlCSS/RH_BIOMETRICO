@@ -187,6 +187,24 @@ tr.click:hover{background:#e3edf9}
 .tech{display:flex;align-items:center;gap:10px;cursor:pointer}.tech input{width:18px;height:18px;flex:none}
 tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 .thb{background:none;border:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;padding:0}
+/* ── Listas físicas ── */
+.lisdias{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px}
+.lisdias button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 9px;font:inherit;font-size:13px;cursor:pointer;min-width:62px;text-align:center;line-height:1.2}
+.lisdias button small{display:block;font-size:11px;color:var(--muted)}
+.lisdias button.ok{background:var(--good-bg);border-color:#a7dcb9;color:var(--good)}
+.lisdias button.fs{background:#fff8e6}.lisdias button.fs.ok{background:var(--good-bg)}
+.lisdias button.on{outline:2px solid var(--blue);outline-offset:1px}
+.lisup{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:12px 14px}
+.lisup label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.lisrev{display:grid;grid-template-columns:minmax(260px,42%) 1fr;gap:12px;padding:12px 14px;align-items:start}
+.lisfoto{position:sticky;top:8px;border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:82vh;background:#f3f4f6}
+.lisfoto img{display:block;width:100%;height:auto;cursor:zoom-in}.lisfoto.zoom img{width:220%;cursor:zoom-out}
+.lisg td{padding:5px 6px;vertical-align:top}.lisg input[type=time]{width:112px;font:inherit;font-size:13px;padding:4px 5px;border:1px solid var(--line);border-radius:7px}
+.lisg input.nov{width:120px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:7px}
+.lisg .duda input{background:var(--warn-bg);border-color:#e9b949}.lisg tr.vacia td{opacity:.75}
+.lisg .ley{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.lisg select{font:inherit;font-size:13px;max-width:190px}
+@media(max-width:900px){.lisrev{grid-template-columns:1fr}.lisfoto{position:static;max-height:none}}
 /* ── Celular ── */
 @media(max-width:640px){
   header{padding:8px 12px;gap:8px;flex-wrap:nowrap}
@@ -275,6 +293,8 @@ const TOKEN='RH_DINALOG';
 const BASE='../';
 const LS_COLA='rhv3:cola', SS_SES='rhv3:ses';
 const NIV={GERENCIAL:'Gerencial',JEFE:'Jefe',SECRETARIA:'Secretaria'};
+const DEPS_LISTA=['FARMACÉUTICOS'];   // firman en la lista oficial manuscrita, no en el reloj
+const esLista=d=>DEPS_LISTA.indexOf(String(d||'').toUpperCase())>=0;
 const EST={ABIERTO:['t-cap','Abierto'],ENVIADO:['t-rev','Por autorizar'],AUTORIZADO:['t-ok','Autorizado'],PLANILLA:['t-gr','Planilla generada']};
 const TIPOS=[['vacaciones','Vacaciones'],['txt','Tiempo compensatorio'],['art18','Permiso Art. 18'],['comisión / viaje','Comisión / viaje'],['incapacidad','Incapacidad'],
   ['licencia','Licencia'],['duelo','Duelo'],['capacitacion','Capacitación'],['ausencia justificada','Ausencia justificada'],['ausencia injustificada','Ausencia injustificada'],['otro','Otro']];
@@ -486,10 +506,10 @@ const MENORES=['de','del','la','las','los','y','e','o','a','en'];
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])([a-záéíóúñü])/g,(m,a,b)=>a+b.toUpperCase()).replace(/ (\S+)/g,(m,w)=>MENORES.indexOf(w.toLowerCase())>=0?' '+w.toLowerCase():m);
 function tabs(){
   if(soloLectura())return [['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']];
-  const n=nivel();
-  if(n==='SECRETARIA')return [['res','Por resolver'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']];
-  if(n==='JEFE')return [['aut','Por autorizar'],['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']];
-  return [['ava','Avance del ciclo'],['sol','Solicitudes'],['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']];
+  const n=nivel(),L=esLista(R.dep)?[['lis','Listas físicas']]:[];
+  if(n==='SECRETARIA')return L.concat([['res','Por resolver'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
+  if(n==='JEFE')return [['aut','Por autorizar']].concat(L,[['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
+  return [['ava','Avance del ciclo'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']]);
 }
 
 /* ══ Render ═════════════════════════════════════════════════════ */
@@ -512,7 +532,7 @@ function render(){
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
   $('tabs').innerHTML='<div class="tabsc">'+T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
     (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
-  const V={ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
+  const V={lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
 }
@@ -1067,6 +1087,127 @@ function etiquetarTablas(raiz){(raiz||document).querySelectorAll('table').forEac
 new MutationObserver(()=>{cancelAnimationFrame(etiquetarTablas.f);etiquetarTablas.f=requestAnimationFrame(()=>etiquetarTablas());}).observe(document.body,{childList:true,subtree:true});
 
 /* ══ Eventos ════════════════════════════════════════════════════ */
+
+/* ══ Listas físicas (28-dic-2026) ═══════════════════════════════
+   Personal que firma la lista oficial manuscrita «Control Diario de Asistencia y Almuerzo».
+   La lista no se cambia: la secretaria le toma una foto, el sistema la lee (Gemini) solo
+   entre las personas del grupo, ella revisa cada casilla contra la foto y guarda. Lo guardado
+   entra al cálculo como marcas de entrada y salida, con las mismas reglas del reloj. */
+async function gasPost(action,body,ms){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||90000);
+  try{const r=await fetch(GAS,{method:'POST',body:JSON.stringify(Object.assign({action,token:TOKEN},body||{})),signal:ctl.signal,__cola:1});return await r.json();}finally{clearTimeout(t);}}
+const LIS_DUDA=0.8;
+function lisEstado(){const L=R.lis||(R.lis={});if(L.dep!==R.dep||L.ciclo!==R.ciclo){Object.assign(L,{dep:R.dep,ciclo:R.ciclo,est:null,cargando:false,fecha:'',foto:'',res:null,filas:null,sueltas:[],leyendo:false,zoom:false});}return L;}
+async function lisCargarEstado(){
+  const L=lisEstado();if(L.cargando)return;L.cargando=true;
+  try{const j=await gas('v3_listas',{pin:R.pin,depto:R.dep,desde:R.D.ciclo.from,hasta:R.D.ciclo.to},30000);
+    if(j&&j.ok){const e={};(j.filas||[]).forEach(f=>{const x=e[f.fecha]||(e[f.fecha]={n:0,quien:f.confirmo,ts:f.ts,foto:f.foto_id});x.n++;});L.est=e;}
+    else L.est=L.est||{};}catch(_){L.est=L.est||{};}
+  finally{L.cargando=false;if(R.tab==='lis')render();}
+}
+function lisDias(){const out=[];let d=new Date(R.D.ciclo.from+'T12:00:00');const fin=new Date(R.D.ciclo.to+'T12:00:00'),hoy=sello().slice(0,10);
+  while(d<=fin){const y=d.toISOString().slice(0,10);if(y>hoy)break;if(d.getDay()!==0)out.push(y);d.setDate(d.getDate()+1);}return out;}
+const lisHH=v=>/^\d{2}:\d{2}$/.test(v||'')?v:'';
+function lisArmar(j){
+  const L=lisEstado();L.res=j;
+  L.filas=j.personas.map(p=>{const f=p.fila||{};return {n:p.nombre,leido:f.leido||'',e:lisHH(f.entrada),as:lisHH(f.alm_sal),ar:lisHH(f.alm_reg),s:lisHH(f.salida),nov:f.nov||'',crudo:f.crudo||[],conf:f.conf||{},tachado:!!f.tachado,vacia:!p.fila};});
+  L.sueltas=(j.sin_identificar||[]).map(f=>({leido:f.leido||'',e:lisHH(f.entrada),as:lisHH(f.alm_sal),ar:lisHH(f.alm_reg),s:lisHH(f.salida),nov:f.nov||'',crudo:f.crudo||[],conf:f.conf||{}}));
+  if(j.fecha_leida&&!L.fecha)L.fecha=j.fecha_leida;
+}
+function vListas(){
+  if(!R.dep)return sinDep();
+  const L=lisEstado();if(L.est===null&&!L.cargando)lisCargarEstado();
+  const est=L.est||{},dias=lisDias(),hechos=dias.filter(f=>est[f]).length,falta=dias.length-hechos;
+  let h='<div class="banner'+(falta?' w':' ok')+'"><span><b>'+(L.est===null?'Revisando las listas guardadas…':falta?falta+' día'+(falta>1?'s':'')+' sin lista guardada':'Todas las listas del ciclo están guardadas')+'</b> · '+esc(titulo(R.dep))+
+    ' firma en la lista oficial manuscrita. Tome una foto de la lista del día, el sistema la lee y usted confirma cada hora contra la foto antes de guardar.</span></div>';
+  h+='<div class="card"><h2>Días del ciclo <small>'+hechos+' de '+dias.length+' guardados · toque un día para subir o corregir su lista</small></h2><div class="lisdias">'+
+    dias.map(f=>{const e=est[f],d=new Date(f+'T12:00:00').getDay();return '<button type="button" data-lfecha="'+f+'" class="'+(e?'ok ':'')+(d===6?'fs ':'')+(f===L.fecha?'on':'')+'" title="'+(e?'Guardada por '+esc(titulo(e.quien||''))+' · '+esc(e.ts||''):'Sin lista')+'">'+dia(f)+' '+(+f.slice(8))+'<small>'+(e?'✓ '+e.n+' pers.':'pendiente')+'</small></button>';}).join('')+
+    '</div></div>';
+  const fechaTxt=L.fecha?fdl(L.fecha)+' '+L.fecha.slice(0,4):'';
+  h+='<div class="card"><h2>Leer una lista'+(L.fecha?' <small>'+dia(L.fecha)+' '+esc(fechaTxt)+'</small>':'')+'</h2><div class="lisup">'+
+    '<label>Fecha de la lista<input type="date" id="lisFecha" value="'+esc(L.fecha)+'" min="'+R.D.ciclo.from+'" max="'+R.D.ciclo.to+'"></label>'+
+    '<label>Foto de la lista<input type="file" id="lisFoto" accept="image/*" capture="environment"></label>'+
+    '<button class="btn pri" type="button" id="lisLeer"'+(L.leyendo?' disabled':'')+'>'+(L.leyendo?'<span class="spin"></span> Leyendo la lista… (10 a 30 s)':'Leer lista')+'</button>'+
+    (L.foto&&!L.res&&!L.leyendo?'<span class="wl">Foto lista para leer.</span>':'')+
+    '</div><div class="wl" style="padding:0 14px 12px">Foto de frente, con buena luz y la hoja completa (incluida la fecha). Una foto por día.</div></div>';
+  if(L.res&&L.filas)h+=lisRevision(L);
+  return h;
+}
+function lisCelda(r,k,i,cf){const duda=(r.leido||r.vacia===false)&&r[k]&&((cf!=null&&cf<LIS_DUDA)||r.tachado);const ley=r.crudo&&r.crudo[i]?'escrito: '+r.crudo[i]:'';
+  return '<td class="'+(duda?'duda':'')+'"><input type="time" data-lis="'+k+'" value="'+esc(r[k]||'')+'"'+(ley?' title="'+esc(ley)+(cf!=null?' · seguridad '+Math.round(cf*100)+'%':'')+'"':'')+'>'+(duda?'<span class="ley">revisar · '+esc(ley)+'</span>':'')+'</td>';}
+function lisRevision(L){
+  const j=L.res,dudas=L.filas.filter(r=>!r.vacia&&((r.conf.nombre||1)<LIS_DUDA||r.tachado||['entrada','salida'].some(k=>(r.conf[k]||1)<LIS_DUDA))).length;
+  const otraFecha=j.fecha_leida&&L.fecha&&j.fecha_leida!==L.fecha;
+  const libres=L.filas.filter(r=>r.vacia).map(r=>r.n);
+  let h='<div class="card"><h2>Revisar contra la foto <small>'+L.filas.filter(r=>!r.vacia).length+' de '+L.filas.length+' personas encontradas'+(dudas?' · '+dudas+' con casillas por revisar':'')+'</small></h2>';
+  if(otraFecha)h+='<div class="banner w" style="margin:12px 14px 0"><span>La lista dice <b>'+fds(j.fecha_leida)+'</b> y usted eligió <b>'+fds(L.fecha)+'</b>.</span><button class="btn ghost sm" type="button" id="lisUsarFecha">Usar '+fds(j.fecha_leida)+'</button></div>';
+  h+='<div class="lisrev"><div class="lisfoto'+(L.zoom?' zoom':'')+'" id="lisFotoBox"><img src="'+L.foto+'" alt="Foto de la lista"></div><div style="overflow:auto">'+
+    '<table class="lisg"><thead><tr><th>Colaborador</th><th>Entrada</th><th>Alm. salida</th><th>Alm. regreso</th><th>Salida</th><th>Novedad</th></tr></thead><tbody>'+
+    L.filas.map((r,i)=>'<tr data-lisi="'+i+'" class="'+(r.vacia?'vacia':'')+'"><td><b>'+esc(titulo(r.n))+'</b><span class="ley">'+(r.vacia?'no aparece en la lista leída':'escrito: '+esc(r.leido)+((r.conf.nombre||1)<LIS_DUDA?' · <b style="color:var(--warn)">confirme el nombre</b>':''))+'</span></td>'+
+      lisCelda(r,'e',0,r.conf.entrada)+lisCelda(r,'as',1,r.conf.almuerzo)+lisCelda(r,'ar',2,r.conf.almuerzo)+lisCelda(r,'s',3,r.conf.salida)+
+      '<td><input class="nov" data-lis="nov" value="'+esc(r.nov)+'" placeholder="Vacaciones, TXT…"></td></tr>').join('')+
+    '</tbody></table>';
+  if(L.sueltas.length)h+='<div class="banner w" style="margin-top:10px"><span><b>'+L.sueltas.length+' fila'+(L.sueltas.length>1?'s':'')+' de la lista no coincide'+(L.sueltas.length>1?'n':'')+' con nadie del grupo.</b> Si es alguien del grupo, asígnela; si no lo es (personal de otro departamento), déjela sin asignar y avise a RH.</span></div>'+
+    '<table class="lisg"><tbody>'+L.sueltas.map((r,i)=>'<tr><td><b>'+esc(r.leido||'(sin nombre)')+'</b><span class="ley">'+esc([r.e,r.s].filter(Boolean).join(' – ')||r.nov||'sin horas')+'</span></td><td><select data-lisasig="'+i+'"><option value="">Asignar a…</option>'+libres.map(n=>'<option value="'+esc(n)+'">'+esc(titulo(n))+'</option>').join('')+'</select></td></tr>').join('')+'</tbody></table>';
+  h+='<div class="wl" style="margin-top:10px">Las novedades (vacaciones, T.C., Art. 18, incapacidad) se siguen registrando en la ficha de cada persona; aquí quedan como nota de lo que dice la lista. Al guardar, las horas se recalculan en 1 a 3 minutos.</div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button class="btn ghost" type="button" id="lisDescartar">Descartar</button><button class="btn good" type="button" id="lisGuardar"'+(L.fecha?'':' disabled')+'>Guardar lista del '+(L.fecha?fds(L.fecha):'…')+'</button></div>'+
+    '</div></div></div>';
+  return h;
+}
+async function lisFotoDe(file){
+  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'}).catch(()=>createImageBitmap(file));
+  const k=Math.min(1,2000/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.85);
+}
+async function lisLeer(btn){
+  const L=lisEstado();if(!L.foto){toast('Primero elija la foto de la lista.');return;}
+  L.leyendo=true;render();
+  try{const j=await gasPost('v3_lista_leer',{pin:R.pin,depto:R.dep,imagen:L.foto,mime:'image/jpeg'},120000);
+    if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo leer la lista.');
+    L.fecha=L.fecha||j.fecha_leida||'';lisArmar(j);toast('Lista leída: revise las casillas marcadas en amarillo.',4000);
+  }catch(e){toast(e.name==='AbortError'?'La lectura tardó demasiado. Intente de nuevo.':(e.message||'No se pudo leer la lista.'),6000);}
+  finally{L.leyendo=false;render();}
+}
+function lisGuardar(){
+  const L=lisEstado();if(!L.fecha){toast('Elija la fecha de la lista.');return;}
+  if(L.fecha<R.D.ciclo.from||L.fecha>R.D.ciclo.to){toast('La fecha no es de este ciclo.');return;}
+  const filas=L.filas.filter(r=>r.e||r.s||r.as||r.ar||r.nov).map(r=>({n:r.n,e:r.e,as:r.as,ar:r.ar,s:r.s,nov:r.nov,leido:r.leido}));
+  if(!filas.length){toast('No hay horas ni novedades para guardar.');return;}
+  const sinSal=filas.filter(r=>r.e&&!r.s).length,raras=filas.filter(r=>r.e&&r.s&&r.s<=r.e).length;
+  if(raras&&!confirm(raras+' persona(s) tienen la salida antes de la entrada. ¿Guardar así?'))return;
+  if(L.est&&L.est[L.fecha]&&!confirm('Ya hay una lista guardada del '+fds(L.fecha)+'. ¿Reemplazarla con esta?'))return;
+  encolar('v3_lista_guardar',{depto:R.dep,fecha:L.fecha,filas:JSON.stringify(filas),foto:L.res&&L.res.foto||''},'Lista física · '+titulo(R.dep)+' '+fds(L.fecha));
+  (L.est||(L.est={}))[L.fecha]={n:filas.length,quien:R.S.nombre,ts:sello()};
+  filas.forEach(r=>{const g=gente(R.dep).find(p=>norm(p.n)===norm(r.n));if(g)delete R.pers[norm(g.jn||g.n)];});
+  L.res=null;L.filas=null;L.sueltas=[];L.foto='';
+  toast('Lista guardada'+(sinSal?' · '+sinSal+' sin hora de salida':'')+'. Las horas se recalculan en 1 a 3 minutos.',5000);
+  setTimeout(()=>{if(R.lis&&R.lis.dep===R.dep){R.lis.est=null;if(R.tab==='lis')render();}},8000);
+  render();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-lfecha],#lisLeer,#lisGuardar,#lisDescartar,#lisUsarFecha,#lisFotoBox');if(!t||!R.lis)return;
+  const L=R.lis;
+  if(t.dataset.lfecha){L.fecha=t.dataset.lfecha;render();return;}
+  if(t.id==='lisLeer'){lisLeer(t);return;}
+  if(t.id==='lisGuardar'){lisGuardar();return;}
+  if(t.id==='lisDescartar'){if(confirm('¿Descartar la lectura? No se guarda nada.')){L.res=null;L.filas=null;L.sueltas=[];L.foto='';render();}return;}
+  if(t.id==='lisUsarFecha'){L.fecha=L.res.fecha_leida;render();return;}
+  if(t.id==='lisFotoBox'){L.zoom=!L.zoom;t.classList.toggle('zoom',L.zoom);return;}
+});
+document.addEventListener('change',async e=>{
+  const L=R.lis;if(!L)return;
+  if(e.target.id==='lisFecha'){L.fecha=e.target.value;render();return;}
+  if(e.target.id==='lisFoto'){const f=e.target.files&&e.target.files[0];if(!f)return;
+    try{L.foto=await lisFotoDe(f);L.res=null;L.filas=null;L.sueltas=[];render();toast('Foto lista. Toque «Leer lista».');}catch(_){toast('No se pudo abrir la foto.',5000);}return;}
+  if(e.target.dataset.lisasig!==undefined){const s=L.sueltas[+e.target.dataset.lisasig],n=e.target.value;if(!s||!n)return;
+    const r=L.filas.find(x=>x.n===n);Object.assign(r,{leido:s.leido,e:s.e,as:s.as,ar:s.ar,s:s.s,nov:s.nov,crudo:s.crudo,conf:Object.assign({},s.conf,{nombre:1}),vacia:false});
+    L.sueltas.splice(+e.target.dataset.lisasig,1);render();return;}
+});
+document.addEventListener('input',e=>{
+  const k=e.target.dataset&&e.target.dataset.lis;if(!k||!R.lis||!R.lis.filas)return;
+  const tr=e.target.closest('tr[data-lisi]');if(!tr)return;const r=R.lis.filas[+tr.dataset.lisi];r[k]=e.target.value;
+  if(r.vacia&&e.target.value)r.vacia=false;if(r.conf){const m={e:'entrada',s:'salida',as:'almuerzo',ar:'almuerzo'}[k];if(m)r.conf[m]=1;}
+  const td=e.target.closest('td');if(td&&td.classList.contains('duda')){td.classList.remove('duda');const l=td.querySelector('.ley');if(l)l.remove();}
+});
 document.addEventListener('click',e=>{
   if(e.target.classList&&e.target.classList.contains('techk'))return;
   const t=e.target.closest('button,tr[data-fic],tr[data-irdep],tr[data-te]');if(!t)return;
