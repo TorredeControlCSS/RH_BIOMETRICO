@@ -222,8 +222,20 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 .pc{display:inline-block;border-radius:999px;padding:0 6px;font-size:11px;font-weight:700}.pc-g{background:var(--good-bg);color:var(--good)}.pc-a{background:var(--warn-bg);color:var(--warn)}.pc-r{background:var(--bad-bg);color:var(--bad)}
 .lisg select{font:inherit;font-size:13px;max-width:190px}
 @media(max-width:900px){.lisrev{grid-template-columns:1fr}.lisfoto{position:static;max-height:none}}
+/* ── Buscador global de personas ── */
+.gbus{position:relative;flex:1;min-width:220px;max-width:520px}
+.gbus input{width:100%;border:0;border-radius:10px;padding:9px 12px 9px 34px;font:inherit;font-size:14px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235f6b78' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") 11px 50% no-repeat;color:var(--ink)}
+.gres{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 12px 32px rgba(11,31,58,.25);max-height:70vh;overflow:auto;z-index:30}
+.gres .gi{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid #edf0f4;cursor:pointer}
+.gres .gi:last-child{border-bottom:0}.gres .gi:hover,.gres .gi.on{background:#f2f6fb}
+.gres .gi .gn{flex:1;min-width:0}.gres .gi .gn b{display:block}.gres .gi .gn small{display:block;color:var(--muted);font-size:12px}
+.gres .gi .ga{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.gres .gi .ga button{border:1px solid var(--line);background:#fff;border-radius:7px;font:inherit;font-size:11.5px;padding:2px 7px;cursor:pointer;color:var(--navy)}
+.gres .gi .ga button:hover{background:var(--navy);color:#fff}
+.gres .gh{padding:8px 14px;font-size:12px;color:var(--muted);background:#f7f9fc;border-bottom:1px solid #edf0f4}
+.gres mark{background:#fff1b8;color:inherit;border-radius:2px}
 /* ── Celular ── */
 @media(max-width:640px){
+  .gbus{order:5;flex-basis:100%;max-width:none}
   header{padding:8px 12px;gap:8px;flex-wrap:nowrap}
   .logo{width:32px;height:32px}
   .ttl{min-width:0;flex:1}.ttl h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ttl h1 .dl,.ttl small,#bSalir{display:none}.ttl h1 .cort,.dd .solomovil{display:inline}.dd button.solomovil{display:block}
@@ -270,6 +282,7 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 <header>
   <img class="logo" src="../icons/icon-192.png" alt="">
   <div class="ttl"><h1><span class="dl">Recursos Humanos · Dirección Nacional de Logística</span><span class="cort">RH · DINALOG</span></h1><small>CEDIS Panamá · biométrico y beneficios</small></div>
+  <div class="gbus" id="gbus" hidden><input id="gq" type="search" placeholder="Buscar persona en todos los departamentos (nombre, cédula o N°)" autocomplete="off" aria-label="Buscar persona"><div class="gres" id="gres" hidden></div></div>
   <div class="who">
     <button class="sync" id="sync" type="button"><i class="dot" id="dot"></i><span id="syncTxt">Todo guardado</span></button>
     <div class="chip" id="chip"></div>
@@ -462,7 +475,7 @@ function salir(){
 async function refrescarSesion(){
   const cs=cicloSes();
   try{const j=await gas('v3_session',{pin:R.pin,ciclo:cs},30000);
-    if(j&&j.ok){j.reabiertos=conReabrirPend(j.reabiertos);R.sesCiclo=cs;R.S=j;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];guardarSesion();if(R.recordada)recordarSesion(R.recordada);render();}
+    if(j&&j.ok){j.reabiertos=conReabrirPend(j.reabiertos);R.sesCiclo=cs;R.S=j;R.gidx=null;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];guardarSesion();if(R.recordada)recordarSesion(R.recordada);render();}
     else if(j&&j.error&&/PIN|acceso/i.test(j.error)){toast(j.error,6000);ssSet(SS_SES,null);try{if(R.recordada)localStorage.removeItem(R.recordada);}catch(_){}setTimeout(()=>location.reload(),2500);}
   }catch(_){}
 }
@@ -527,6 +540,7 @@ async function arrancar(){
   const S=R.S;
   $('chip').innerHTML='<b>'+esc(titulo(S.nombre))+'</b>'+esc(NIV[S.nivel]||S.nivel)+' · '+esc(S.deps.length>3?'todo el personal':S.deps.map(titulo).join(', '));
   if(!R.dep||S.deps.indexOf(R.dep)<0)R.dep=S.nivel==='GERENCIAL'?'':(S.deps[0]||'');
+  $('gbus').hidden=!(S.deps.length>1);R.gidx=null;
   if(!R.ciclo||!(R.idx.ciclos||[]).some(c=>c.from===R.ciclo))R.ciclo=trabajo();
   $('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo los datos publicados…</div>';
   await cargarCiclo(R.ciclo);
@@ -1315,6 +1329,51 @@ document.addEventListener('input',e=>{
   if(r.vacia&&e.target.value)r.vacia=false;if(k!=='nov')(r.ok=r.ok||{})[k]=true;   // la secretaria la corrigió: queda como revisada
   const td=e.target.closest('td');if(td&&td.classList.contains('duda')){td.classList.remove('duda');const l=td.querySelector('.ley');if(l)l.remove();}
 });
+
+/* ══ Buscador global (28-dic-2026) ════════════════════════════════
+   Para quien ve varios departamentos (Subdirector, Administración): busca en todo el padrón —activos y de
+   baja— y en el historial publicado, y abre la ficha de la persona directo, sin entrar departamento por departamento.
+   La ficha se abre en el ciclo elegido arriba; con ese selector se recorre cualquier período. */
+async function gIndice(){
+  if(R.gidx)return R.gidx;
+  const L=[],vistos={};
+  Object.keys(R.S.personas||{}).forEach(d=>(R.S.personas[d]||[]).forEach(x=>{const k=norm(x.n);vistos[k]=1;
+    L.push({n:x.n,dep:d,ced:x.ced||'',num:x.num||'',cargo:x.cargo||'',baja:x.estado==='BAJA',h:norm([x.n,x.ced,x.num,x.cargo,d].join(' '))});}));
+  try{const I=await personaIdx();if(I&&I.personas)Object.keys(I.personas).forEach(n=>{const k=norm(n);if(vistos[k])return;vistos[k]=1;
+    L.push({n,dep:'',area:I.personas[n].area||'',hist:1,h:norm(n+' '+(I.personas[n].area||''))});});}catch(_){}
+  return R.gidx=L;
+}
+function gMarca(t,q){const T=esc(t);if(!q)return T;let o=T;q.split(' ').filter(w=>w.length>1).forEach(w=>{o=o.replace(new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>');});return o;}
+async function gBuscar(){
+  const q=norm($('gq').value),box=$('gres');R.gsel=0;
+  if(q.length<2){box.hidden=true;box.innerHTML='';return;}
+  const I=await gIndice(),W=q.split(' ').filter(Boolean);
+  const F=I.filter(x=>W.every(w=>x.h.indexOf(w)>=0)).sort((a,b)=>(a.hist||0)-(b.hist||0)||(a.baja-b.baja)||(norm(a.n).indexOf(q)===0?0:1)-(norm(b.n).indexOf(q)===0?0:1)||a.n.localeCompare(b.n,'es')).slice(0,15);
+  R.gres=F;
+  box.innerHTML=F.length?'<div class="gh">'+F.length+(F.length===15?'+':'')+' resultado'+(F.length===1?'':'s')+' · Enter abre el primero · la ficha se abre en el ciclo '+esc(fdl(R.ciclo))+'</div>'+F.map((x,i)=>'<div class="gi'+(i===0?' on':'')+'" data-gi="'+i+'"><div class="gn"><b>'+gMarca(titulo(x.n),$('gq').value)+(x.baja?' <span class="tag t-gr">Baja</span>':'')+'</b><small>'+
+      (x.hist?'No está en el padrón actual · historial de '+esc(titulo(x.area||'—')):gMarca([titulo(x.dep),x.cargo,x.ced,x.num?'N° '+x.num:''].filter(Boolean).join(' · '),$('gq').value))+'</small></div>'+
+      (x.hist?'':'<div class="ga">'+[['asi','Asistencia'],['he','H. extra'],['via','Alim./transp.'],['txt','T.C.'],['vac','Vacaciones']].map(t=>'<button type="button" data-gft="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>')+'</div>').join('')
+    :'<div class="gh">Nadie coincide con «'+esc($('gq').value)+'» en el padrón ni en el historial.</div>';
+  box.hidden=false;
+}
+function gAbrir(i,ft){const x=(R.gres||[])[i];if(!x)return;
+  if(x.hist){toast(titulo(x.n)+' no está en el padrón actual. Si sigue trabajando, pida su alta en Personal.',6000);return;}
+  R.dep=x.dep;R.fic=x.n;R.ft=ft||'asi';R.tab='per';$('gres').hidden=true;$('gq').value='';$('gq').blur();render();window.scrollTo(0,0);
+}
+document.addEventListener('input',e=>{if(e.target.id==='gq')gBuscar();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&!$('gbus').hidden&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('gq').focus();return;}
+  if(e.target.id!=='gq')return;const n=(R.gres||[]).length;
+  if(e.key==='Escape'){$('gres').hidden=true;e.target.blur();return;}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!n)return;R.gsel=(R.gsel+(e.key==='ArrowDown'?1:n-1))%n;document.querySelectorAll('.gres .gi').forEach((g,i)=>g.classList.toggle('on',i===R.gsel));return;}
+  if(e.key==='Enter'){e.preventDefault();gAbrir(R.gsel||0);}
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-gft]');if(b){gAbrir(+b.closest('[data-gi]').dataset.gi,b.dataset.gft);return;}
+  const g=e.target.closest('[data-gi]');if(g){gAbrir(+g.dataset.gi);return;}
+  if(!e.target.closest('#gbus')&&$('gres'))$('gres').hidden=true;
+});
+document.addEventListener('focusin',e=>{if(e.target.id==='gq'&&$('gq').value.trim().length>1)gBuscar();});
 
 /* ══ Altas y bajas de personal (28-dic-2026) ════════════════════════
    La secretaria pide; aprueban la Lic. Blanca Álvarez o el Ing. Alberto Maitin (pestaña Administrar personal).
