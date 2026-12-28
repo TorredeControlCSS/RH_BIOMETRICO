@@ -343,7 +343,7 @@ async function gas(action,p,ms){const ctl=new AbortController(),t=setTimeout(()=
    cargar todo el proyecto (arranque en frío). Por eso: apenas abre la página se despierta el servidor
    (mientras la persona escribe su PIN), y mientras el panel está abierto se mantiene despierto. */
 let ultGas=0;
-function despertar(forzar){if(!forzar&&Date.now()-ultGas<4*60000)return;ultGas=Date.now();try{fetch(gasUrl('v3_ping',{}),{__cola:1}).catch(()=>{});}catch(_){}}
+function despertar(forzar){if(!forzar&&Date.now()-ultGas<4*60000)return;ultGas=Date.now();try{fetch(gasUrl('v3_ping',{}),{__cola:1}).then(r=>r.text()).catch(()=>{});}catch(_){}}
 despertar(true);
 setInterval(()=>{if(document.visibilityState==='visible')despertar();},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')despertar();});
