@@ -218,6 +218,8 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 .lisg input.nov{width:120px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:7px}
 .lisg .duda input{background:var(--warn-bg);border-color:#e9b949}.lisg tr.vacia td{opacity:.75}
 .lisg .ley{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.lisok{border:1px solid #d9b45a;background:#fff;color:var(--warn);border-radius:6px;font:inherit;font-size:11px;padding:0 6px;margin-left:4px;cursor:pointer}
+.pc{display:inline-block;border-radius:999px;padding:0 6px;font-size:11px;font-weight:700}.pc-g{background:var(--good-bg);color:var(--good)}.pc-a{background:var(--warn-bg);color:var(--warn)}.pc-r{background:var(--bad-bg);color:var(--bad)}
 .lisg select{font:inherit;font-size:13px;max-width:190px}
 @media(max-width:900px){.lisrev{grid-template-columns:1fr}.lisfoto{position:static;max-height:none}}
 /* ── Celular ── */
@@ -1204,13 +1206,29 @@ function vListas(){
       :'<div class="empty" style="padding:12px">Todavía no hay listas guardadas.</div>')+'</div>';
   return h;
 }
-function lisCelda(r,k,i,cf){const duda=(r.leido||r.vacia===false)&&r[k]&&((cf!=null&&cf<LIS_DUDA)||r.tachado);const ley=r.crudo&&r.crudo[i]?'escrito: '+r.crudo[i]:'';
-  return '<td class="'+(duda?'duda':'')+'"><input type="time" data-lis="'+k+'" value="'+esc(r[k]||'')+'"'+(ley?' title="'+esc(ley)+(cf!=null?' · seguridad '+Math.round(cf*100)+'%':'')+'"':'')+'>'+(duda?'<span class="ley">revisar · '+esc(ley)+'</span>':'')+'</td>';}
+/* Seguridad de cada casilla: el % que da la lectura + reglas de sentido común del horario.
+   El % lo estima el propio lector (no es una medición), por eso además se revisan las horas
+   que no cuadran con una jornada normal aunque el lector diga estar seguro. */
+const nMin=v=>{const m=String(v||'').match(/^(\d{2}):(\d{2})$/);return m?(+m[1])*60+(+m[2]):null;};
+function lisRegla(r,k){const v=nMin(r[k]);if(v==null)return '';const e=nMin(r.e),as=nMin(r.as),ar=nMin(r.ar),sa=nMin(r.s);
+  if(k==='e'&&(v<5*60||v>11*60))return 'entrada poco común';
+  if(k==='as'&&(v<11*60||v>15*60+30))return 'salida a almuerzo poco común';
+  if(k==='ar'&&as!=null&&(v<=as||v-as>120))return as!=null&&v<=as?'regreso antes de la salida':'almuerzo de más de 2 h';
+  if(k==='s'){if(e!=null&&v<=e)return 'salida antes de la entrada';if(e!=null&&v-e<4*60)return 'jornada de menos de 4 h';if(v>21*60)return 'salida muy tarde';}
+  return '';}
+const lisPc=cf=>cf==null?'':'<span class="pc '+(cf>=.9?'pc-g':cf>=LIS_DUDA?'pc-a':'pc-r')+'" title="Seguridad que reporta la lectura para esta casilla">'+Math.round(cf*100)+'%</span>';
+function lisCelda(r,k,i,cf){const hay=(r.leido||r.vacia===false)&&r[k],regla=hay?lisRegla(r,k):'',baja=hay&&((cf!=null&&cf<LIS_DUDA)||r.tachado),duda=baja||!!regla;
+  const ley=r.crudo&&r.crudo[i]?'escrito: '+r.crudo[i]:'';
+  return '<td class="'+(duda?'duda':'')+'"><input type="time" data-lis="'+k+'" value="'+esc(r[k]||'')+'"'+(ley?' title="'+esc(ley)+'"':'')+'>'+
+    (hay?'<span class="ley">'+(r.ok&&r.ok[k]?'<span class="pc pc-g">✓ revisado</span>':lisPc(cf))+(regla&&!(r.ok&&r.ok[k])?' · <b style="color:var(--warn)">'+esc(regla)+'</b>':'')+(r.tachado&&!(r.ok&&r.ok[k])?' · tachado':'')+(ley&&duda&&!(r.ok&&r.ok[k])?' · '+esc(ley):'')+(duda&&!(r.ok&&r.ok[k])?' <button type="button" class="lisok" data-lisok="'+k+'" title="Ya la comparé con la foto y está bien">Está bien</button>':'')+'</span>':'')+'</td>';}
 function lisRevision(L){
-  const j=L.res,dudas=L.filas.filter(r=>!r.vacia&&((r.conf.nombre||1)<LIS_DUDA||r.tachado||['entrada','salida'].some(k=>(r.conf[k]||1)<LIS_DUDA))).length;
+  const j=L.res,CK={e:'entrada',as:'almuerzo',ar:'almuerzo',s:'salida'};let nC=0,sC=0,dudas=0;
+  L.filas.filter(r=>!r.vacia).forEach(r=>Object.keys(CK).forEach(k=>{if(!r[k])return;const cf=r.conf[CK[k]];if(cf!=null){nC++;sC+=cf;}
+    if(!(r.ok&&r.ok[k])&&((cf!=null&&cf<LIS_DUDA)||r.tachado||lisRegla(r,k)))dudas++;}));
+  const prom=nC?Math.round(sC/nC*100):null;
   const otraFecha=j.fecha_leida&&L.fecha&&j.fecha_leida!==L.fecha;
   const libres=L.filas.filter(r=>r.vacia).map(r=>r.n);
-  let h='<div class="card"><h2>Revisar contra la foto <label style="font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center">Fecha de la lista <input type="date" id="lisFecha" value="'+esc(L.fecha)+'" min="'+R.D.ciclo.from+'" max="'+lisHoy()+'"></label><small style="flex-basis:100%">'+L.filas.filter(r=>!r.vacia).length+' de '+L.filas.length+' personas encontradas'+(dudas?' · '+dudas+' con casillas por revisar':'')+'</small></h2>';
+  let h='<div class="card"><h2>Revisar contra la foto <label style="font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center">Fecha de la lista <input type="date" id="lisFecha" value="'+esc(L.fecha)+'" min="'+R.D.ciclo.from+'" max="'+lisHoy()+'"></label><small style="flex-basis:100%">'+L.filas.filter(r=>!r.vacia).length+' de '+L.filas.length+' personas encontradas'+(prom!=null?' · seguridad promedio de la lectura '+prom+'%':'')+' · '+(dudas?'<b style="color:var(--warn)">'+dudas+' casilla'+(dudas>1?'s':'')+' por revisar</b> (en amarillo)':'ninguna casilla dudosa')+'. El % lo estima el lector: compare siempre con la foto.</small></h2>';
   if(!j.fecha_leida)h+='<div class="banner w" style="margin:12px 14px 0"><span>No se pudo leer la fecha en la foto: escríbala arriba antes de guardar.</span></div>';
   if(otraFecha)h+='<div class="banner w" style="margin:12px 14px 0"><span>La lista dice <b>'+fds(j.fecha_leida)+'</b> y usted eligió <b>'+fds(L.fecha)+'</b>.</span><button class="btn ghost sm" type="button" id="lisUsarFecha">Usar '+fds(j.fecha_leida)+'</button></div>';
   h+='<div class="lisrev"><div class="lisfoto'+(L.zoom?' zoom':'')+'" id="lisFotoBox"><img src="'+L.foto+'" alt="Foto de la lista"></div><div style="overflow:auto">'+
@@ -1219,8 +1237,10 @@ function lisRevision(L){
       lisCelda(r,'e',0,r.conf.entrada)+lisCelda(r,'as',1,r.conf.almuerzo)+lisCelda(r,'ar',2,r.conf.almuerzo)+lisCelda(r,'s',3,r.conf.salida)+
       '<td><input class="nov" data-lis="nov" value="'+esc(r.nov)+'" placeholder="Vacaciones, TXT…"></td></tr>').join('')+
     '</tbody></table>';
-  if(L.sueltas.length)h+='<div class="banner w" style="margin-top:10px"><span><b>'+L.sueltas.length+' fila'+(L.sueltas.length>1?'s':'')+' de la lista no coincide'+(L.sueltas.length>1?'n':'')+' con nadie del grupo.</b> Si es alguien del grupo, asígnela; si no lo es (personal de otro departamento), déjela sin asignar y avise a RH.</span></div>'+
-    '<table class="lisg"><tbody>'+L.sueltas.map((r,i)=>'<tr><td><b>'+esc(r.leido||'(sin nombre)')+'</b><span class="ley">'+esc([r.e,r.s].filter(Boolean).join(' – ')||r.nov||'sin horas')+'</span></td><td><select data-lisasig="'+i+'"><option value="">Asignar a…</option>'+libres.map(n=>'<option value="'+esc(n)+'">'+esc(titulo(n))+'</option>').join('')+'</select></td></tr>').join('')+'</tbody></table>';
+  if(L.sueltas.length)h+='<div class="banner w" style="margin-top:10px"><span><b>'+L.sueltas.length+' fila'+(L.sueltas.length>1?'s':'')+' de la lista no coincide'+(L.sueltas.length>1?'n':'')+' con nadie del grupo.</b> '+
+    (libres.length?'Si la lectura confundió el nombre, asígnela a la persona correcta.':'Las '+L.filas.length+' personas del grupo ya tienen su fila, así que esta persona <b>no está registrada en el grupo '+esc(titulo(R.dep))+'</b>. Esa fila no se guarda: avise a RH para agregarla al padrón y al grupo, y vuelva a subir la lista.')+'</span></div>'+
+    '<table class="lisg"><tbody>'+L.sueltas.map((r,i)=>'<tr><td><b>'+esc(r.leido||'(sin nombre)')+'</b><span class="ley">'+esc([r.e,r.s].filter(Boolean).join(' – ')||r.nov||'sin horas')+'</span></td><td>'+
+      (libres.length?'<select data-lisasig="'+i+'"><option value="">Asignar a…</option>'+libres.map(n=>'<option value="'+esc(n)+'">'+esc(titulo(n))+'</option>').join('')+'</select>':'<span class="tag t-gr">No está en el grupo · no se guarda</span>')+'</td></tr>').join('')+'</tbody></table>';
   h+='<div class="wl" style="margin-top:10px">Las novedades (vacaciones, T.C., Art. 18, incapacidad) se siguen registrando en la ficha de cada persona; aquí quedan como nota de lo que dice la lista. Al guardar, las horas se recalculan en 1 a 3 minutos (si el reloj de ese ciclo ya está cargado; si no, entran solas cuando RH lo cargue).</div>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button class="btn ghost" type="button" id="lisDescartar">Descartar</button><button class="btn good" type="button" id="lisGuardar"'+(L.fecha?'':' disabled')+'>Guardar lista del '+(L.fecha?fds(L.fecha):'…')+'</button></div>'+
     '</div></div></div>';
@@ -1265,6 +1285,7 @@ function lisGuardar(){
   render();
 }
 document.addEventListener('click',e=>{
+  const ok=e.target.closest('[data-lisok]');if(ok&&R.lis&&R.lis.filas){const tr=ok.closest('tr[data-lisi]'),r=R.lis.filas[+tr.dataset.lisi];(r.ok=r.ok||{})[ok.dataset.lisok]=true;render();return;}
   const t=e.target.closest('[data-lreemp],#lisLeer,#lisGuardar,#lisDescartar,#lisUsarFecha,#lisFotoBox');if(!t||!R.lis)return;
   const L=R.lis;
   if(t.dataset.lreemp){L.fecha=t.dataset.lreemp;L.res=null;L.filas=null;render();const i=$('lisFoto');if(i)i.click();return;}
@@ -1285,7 +1306,7 @@ document.addEventListener('change',async e=>{
 document.addEventListener('input',e=>{
   const k=e.target.dataset&&e.target.dataset.lis;if(!k||!R.lis||!R.lis.filas)return;
   const tr=e.target.closest('tr[data-lisi]');if(!tr)return;const r=R.lis.filas[+tr.dataset.lisi];r[k]=e.target.value;
-  if(r.vacia&&e.target.value)r.vacia=false;if(r.conf){const m={e:'entrada',s:'salida',as:'almuerzo',ar:'almuerzo'}[k];if(m)r.conf[m]=1;}
+  if(r.vacia&&e.target.value)r.vacia=false;if(k!=='nov')(r.ok=r.ok||{})[k]=true;   // la secretaria la corrigió: queda como revisada
   const td=e.target.closest('td');if(td&&td.classList.contains('duda')){td.classList.remove('duda');const l=td.querySelector('.ley');if(l)l.remove();}
 });
 document.addEventListener('click',e=>{
