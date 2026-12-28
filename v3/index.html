@@ -376,14 +376,27 @@ window.addEventListener('beforeunload',e=>{if(R.S&&cola.some(x=>x.autor===R.S.ce
 
 /* ══ Sesión ═════════════════════════════════════════════════════ */
 function guardarSesion(){ssSet(SS_SES,{pin:R.pin,S:R.S,est:R.est,nov:R.nov,bit:R.bit,ciclo:R.ciclo});}
+/* Entrada rápida: lo que tarda es arrancar el servidor de Google (2–5 s por consulta, aun sin trabajo).
+   La segunda vez en el mismo equipo se entra al instante con la última sesión de ese PIN y el
+   servidor la confirma en segundo plano (si el PIN ya no vale, se cierra). El salario no se guarda
+   en el equipo: llega con la confirmación. «Salir» borra lo guardado. */
+const SES_TTL=12*3600*1000;
+async function pinClave(pin){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('rh3·'+pin));return 'rh3_ses_'+[...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('');}catch(_){return null;}}
+function recordarSesion(k){if(!k)return;const S=JSON.parse(JSON.stringify(R.S));Object.keys(S.personas||{}).forEach(d=>S.personas[d].forEach(x=>{delete x.sal;}));lsSet(k,{t:Date.now(),S:S,est:R.est,nov:R.nov,bit:R.bit});lsSet('rh3_ult',k);}
 async function entrar(pin){
   $('bLogin').disabled=true;$('lErr').innerHTML='<span class="spin"></span> Verificando…';
   try{
     if(!R.idx)R.idx=await jget('rh_index.json');
+    const k=await pinClave(pin),c=k?lsGet(k,null):null;
+    if(c&&c.S&&Date.now()-c.t<SES_TTL){            // mismo equipo, mismo PIN: entra ya y confirma detrás
+      R.pin=pin;R.S=c.S;R.est=c.est||{};R.nov=c.nov||[];R.bit=c.bit||[];R.recordada=k;
+      guardarSesion();await arrancar();refrescarSesion();return;
+    }
+    const pc=cargarCiclo(trabajo()).catch(()=>{});  // el JSON del ciclo baja mientras el servidor responde
     const j=await gas('v3_session',{pin,ciclo:trabajo()},30000);
     if(!j||!j.ok){$('lErr').textContent=(j&&j.error)||'No se pudo entrar.';return;}
-    R.pin=pin;R.S=j;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];
-    guardarSesion();await arrancar();
+    R.pin=pin;R.S=j;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];R.recordada=k;
+    guardarSesion();recordarSesion(k);await pc;await arrancar();
   }catch(e){$('lErr').textContent='Sin conexión con el servidor. Intente de nuevo.';}
   finally{$('bLogin').disabled=false;}
 }
@@ -392,12 +405,12 @@ function salir(){
   R.te.dep='';R.te.sel=[];R.te.cods=null;R.te.seq=null;R.te.leyendo=0;
   const pend=cola.filter(x=>R.S&&x.autor===R.S.cedula&&x.st==='pend').length;
   if(pend&&!confirm('Hay '+pend+' cambio(s) sin enviar. Quedan guardados en este equipo y se enviarán cuando vuelva a entrar. ¿Salir?'))return;
-  ssSet(SS_SES,null);location.reload();
+  ssSet(SS_SES,null);try{Object.keys(localStorage).filter(x=>/^rh3_ses_|^rh3_ult$/.test(x)).forEach(x=>localStorage.removeItem(x));}catch(_){}location.reload();
 }
 async function refrescarSesion(){
   try{const j=await gas('v3_session',{pin:R.pin,ciclo:trabajo()},30000);
-    if(j&&j.ok){R.S=j;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];guardarSesion();render();}
-    else if(j&&j.error&&/PIN|acceso/i.test(j.error)){toast(j.error,6000);ssSet(SS_SES,null);setTimeout(()=>location.reload(),2500);}
+    if(j&&j.ok){R.S=j;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];guardarSesion();if(R.recordada)recordarSesion(R.recordada);render();}
+    else if(j&&j.error&&/PIN|acceso/i.test(j.error)){toast(j.error,6000);ssSet(SS_SES,null);try{if(R.recordada)localStorage.removeItem(R.recordada);}catch(_){}setTimeout(()=>location.reload(),2500);}
   }catch(_){}
 }
 
