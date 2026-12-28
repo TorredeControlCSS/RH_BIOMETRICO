@@ -74,6 +74,15 @@ tr.click{cursor:pointer}tr.click:hover{background:#f6f9fd}tr.he{background:var(-
 .pend{border-bottom:1px solid #edf0f4;padding:12px 14px}.pend:last-child{border-bottom:0}
 .pend .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pend .f{font-family:var(--mono);min-width:86px}.pend .nm{min-width:180px;font-weight:700}.pend .q{flex:1;min-width:200px}
 .pend.ok{background:#f6fbf7}.pend.sv{background:#fffdf3}
+/* Por resolver agrupado por colaborador */
+.grp{border-bottom:1px solid var(--line)}.grp:last-child{border-bottom:0}
+.grp>.gh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%;padding:11px 14px;background:#fff;border:0;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.grp>.gh:hover{background:#f6f9fd}.grp.on>.gh{background:#f2f6fb}
+.grp .gh .car{width:16px;color:var(--muted);transition:transform .15s}.grp.on .gh .car{transform:rotate(90deg)}
+.grp .gh .gn{font-weight:700;min-width:190px;flex:1}.grp .gh .gn small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.grp .gh .gc{display:flex;gap:6px;flex-wrap:wrap}
+.grp .gb{border-top:1px solid #edf0f4;background:#fbfcfe}.grp .gb .pend{padding:9px 14px 9px 40px}.grp .gb .pend .f{min-width:118px}
+.grp.done .gh .gn{color:var(--good)}
 .fix{margin-top:10px;background:#f6f9fd;border:1px solid #d6e2f2;border-radius:10px;padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .fix label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
 .fix select,.fix input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;min-width:110px;background:#fff;font-size:15px}.fix .wide{flex:1;min-width:200px}.fix .wide input{width:100%}
@@ -599,10 +608,23 @@ function vResolver(){
   let ban;
   if(est!=='ABIERTO')ban='<div class="banner ro"><span><b>'+EST[est][1]+'.</b> El ciclo de este departamento ya se envió; las novedades no se editan.</span></div>';
   else ban='<div class="banner'+(ab?'':' ok')+'"><span><b>'+(ab?ab+' día'+(ab>1?'s':'')+' por resolver':'Todo resuelto')+'</b> · '+esc(titulo(R.dep))+' · el ciclo cierra el <b>'+fds(R.D.ciclo.to)+'</b>.'+(cargando?' <span class="spin"></span> revisando ausencias…':'')+'</span>'+(!ab&&nivel()!=='JEFE'?'<button class="btn pri sm" type="button" data-tab="cie">Ir al cierre</button>':'')+'</div>';
-  return ban+'<div class="card"><h2>Por resolver <small>cada día se corrige aquí mismo · la marca del reloj nunca se borra</small></h2>'+
-    (L.length?L.map(x=>itemPend(x,puede)).join(''):'<div class="empty">No hay días con problemas en este departamento.</div>')+'</div>';
+  const lista=esLista(R.dep)?'<div class="banner w"><span><b>Este grupo firma en lista física.</b> Sus días se resuelven guardando la lista de cada día en <b>Listas físicas</b>; aquí quedan solo las novedades (vacaciones, T.C., incapacidad…).</span><button class="btn pri sm" type="button" data-tab="lis">Ir a Listas físicas</button></div>':'';
+  // Agrupado por colaborador: la secretaria trabaja persona por persona, no línea por línea
+  const G={};L.forEach(x=>{const k=x.p.n;(G[k]=G[k]||{p:x.p,it:[]}).it.push(x);});
+  const grupos=Object.values(G).map(g=>{g.ab=g.it.filter(x=>x.abierto).length;g.it.sort((a,b)=>a.f.localeCompare(b.f));return g;})
+    .sort((a,b)=>(b.ab>0)-(a.ab>0)||String(a.p.num).localeCompare(String(b.p.num),'es',{numeric:true})||a.p.n.localeCompare(b.p.n,'es'));
+  const solo=grupos.length===1;
+  const cuenta=g=>{const c={marca:0,aus:0,sin:0};g.it.filter(x=>x.abierto).forEach(x=>c[x.k]++);
+    return (c.marca?'<span class="tag t-rev">'+c.marca+' marca'+(c.marca>1?'s':'')+' incompleta'+(c.marca>1?'s':'')+'</span>':'')+(c.aus?'<span class="tag t-bad">'+c.aus+' ausencia'+(c.aus>1?'s':'')+'</span>':'')+(c.sin?'<span class="tag t-bad">sin marcas en el ciclo</span>':'')+
+      (g.it.length-g.ab?'<span class="tag t-ok">'+(g.it.length-g.ab)+' resuelto'+(g.it.length-g.ab>1?'s':'')+'</span>':'');};
+  const html=grupos.map(g=>{const gid='grp_'+clave(g.p.n),on=solo||!!R.open[gid];
+    return '<div class="grp'+(on?' on':'')+(g.ab?'':' done')+'"><button type="button" class="gh" data-abrir="'+gid+'"><span class="car">▸</span><span class="gn">'+esc(titulo(g.p.n))+'<small>'+esc([g.p.num?'N° '+g.p.num:'',g.p.cargo].filter(Boolean).join(' · '))+'</small></span><span class="gc">'+cuenta(g)+'</span></button>'+
+      (on?'<div class="gb">'+g.it.map(x=>itemPend(x,puede,true)).join('')+'</div>':'')+'</div>';}).join('');
+  const nP=grupos.filter(g=>g.ab).length;
+  return ban+lista+'<div class="card"><h2>Por resolver <small>'+(grupos.length?nP+' de '+grupos.length+' colaborador'+(grupos.length>1?'es':'')+' con días abiertos · toque un nombre para ver sus días':'')+'</small></h2>'+
+    (grupos.length?html:'<div class="empty">No hay días con problemas en este departamento.</div>')+'</div>';
 }
-function itemPend(x,puede){
+function itemPend(x,puede,enGrupo){
   const id='fx_'+clave(x.p.n)+'_'+x.f;
   let tag;
   if(x.loc)tag='<span class="tag t-rev">Guardando…</span>';
@@ -613,7 +635,7 @@ function itemPend(x,puede){
   const r=x.res||(lp&&{tipo:lp.tipo,detalle:lp.tipo==='marca'?'Entrada '+(lp.entrada||'—')+' · Salida '+(lp.salida||'—'):lp.hasta&&lp.hasta!==lp.fecha?fds(lp.fecha)+' a '+fds(lp.hasta):lp.horas?lp.horas+' h':'',motivo:lp.motivo,autor:R.S.nombre});
   const det=r?'<span class="wl">→ '+esc(TIPO_TXT[r.tipo]||r.tipo)+(r.detalle&&r.detalle!==r.tipo?' · '+esc(r.detalle):'')+(r.motivo?' · '+esc(r.motivo):'')+(r.autor?' · '+esc(titulo(r.autor)):'')+'</span>':'';
   const dev=x.dev?'<span class="wl" style="color:var(--bad)">'+(x.dev.estado==='RECHAZADA'?'Solicitud rechazada por ':'Devuelta por ')+esc(titulo((x.dev.reviso||'').split(' · ')[0]))+(x.dev.reviso&&x.dev.reviso.indexOf(' · ')>0?': '+esc(x.dev.reviso.split(' · ').slice(1).join(' · ')):'')+'</span>':'';
-  return '<div class="pend '+(x.loc?'sv':x.res?'ok':'')+'"><div class="top"><span class="f">'+fds(x.f)+'</span><span class="nm">'+esc(titulo(x.p.n))+'</span><span class="q">'+esc(x.q)+det+dev+'</span>'+tag+
+  return '<div class="pend '+(x.loc?'sv':x.res?'ok':'')+'"><div class="top"><span class="f">'+fds(x.f)+(enGrupo?' · '+dia(x.f):'')+'</span>'+(enGrupo?'':'<span class="nm">'+esc(titulo(x.p.n))+'</span>')+'<span class="q">'+esc(x.q)+det+dev+'</span>'+tag+
     (x.abierto&&puede?'<button class="btn ghost sm" type="button" data-abrir="'+id+'">'+(R.open[id]?'Cerrar':'Resolver')+'</button>':'')+'</div>'+
     (x.abierto&&puede&&R.open[id]?formFix(x,id):'')+'</div>';
 }
@@ -748,25 +770,26 @@ function fHE(p,P){
   if(!dias.length)return kp+'<div class="empty">Sin horas extra en el ciclo.</div>';
   const r=rata(p),S=seccionesHE(p);
   return kp+'<div class="acts" style="border-top:0;border-bottom:1px solid var(--line);background:none"><button class="btn pri sm" type="button" id="pdfHE">Generar PDF</button><button class="btn ghost sm" type="button" id="xlsHEp">Generar Excel</button><span class="why">La hora extra empieza al cumplir las 8 horas: si llegó tarde, empieza más tarde.</span></div>'+
-  '<table><thead><tr><th>Fecha</th><th>Día</th><th>Período laborado</th><th class="r">Horas extra</th><th>Observación</th></tr></thead><tbody>'+
-  S.map(g=>'<tr class="sec"><td colspan="5">'+g.t+'</td></tr>'+g.d.map(a=>'<tr class="he'+(g.fs?' fs':'')+'"><td class="m">'+fds(a.fecha)+'</td><td>'+(a.dia||dia(a.fecha))+'</td><td class="m">'+periodoHE(a)+'</td><td class="r m"><b>'+a.horas_extra+'</b></td><td>'+tardTag(a)+'</td></tr>').join('')+
-    '<tr class="sub"><td colspan="3">Subtotal · '+g.t.toLowerCase()+'</td><td class="r m">'+H(g.h)+'</td><td></td></tr>').join('')+
-  '</tbody><tfoot><tr><td colspan="3">Total de horas extra del ciclo</td><td class="r m">'+H(p.he)+'</td><td></td></tr>'+
-  '<tr><td colspan="3">Horas pagadas · rata '+rataTxt(r)+'</td><td class="r m">'+H(p.hp)+'</td><td class="m">'+monto(p.hp,r)+'</td></tr>'+
-  '<tr><td colspan="3">A tiempo compensatorio</td><td class="r m">'+H(p.tx)+'</td><td></td></tr></tfoot></table>';
+  '<table><thead><tr><th rowspan="2">Fecha</th><th rowspan="2">Día</th><th colspan="2" style="text-align:center">Horario extraordinario</th><th rowspan="2" class="r">Horas extra</th><th rowspan="2">Observación</th></tr><tr><th>Desde</th><th>Hasta</th></tr></thead><tbody>'+
+  S.map(g=>'<tr class="sec"><td colspan="6">'+g.t+'</td></tr>'+g.d.map(a=>'<tr class="he'+(g.fs?' fs':'')+'"><td class="m">'+fds(a.fecha)+'</td><td>'+(a.dia||dia(a.fecha))+'</td><td class="m">'+heDesde(a)+'</td><td class="m">'+heHasta(a)+'</td><td class="r m"><b>'+a.horas_extra+'</b></td><td>'+tardTag(a)+'</td></tr>').join('')+
+    '<tr class="sub"><td colspan="4">Subtotal · '+g.t.toLowerCase()+'</td><td class="r m">'+H(g.h)+'</td><td></td></tr>').join('')+
+  '</tbody><tfoot><tr><td colspan="4">Total de horas extra del ciclo</td><td class="r m">'+H(p.he)+'</td><td></td></tr>'+
+  '<tr><td colspan="4">Horas pagadas · rata '+rataTxt(r)+'</td><td class="r m">'+H(p.hp)+'</td><td class="m">'+monto(p.hp,r)+'</td></tr>'+
+  '<tr><td colspan="4">A tiempo compensatorio</td><td class="r m">'+H(p.tx)+'</td><td></td></tr></tfoot></table>';
 }
 function pdfHE(p){
   return async()=>{const {doc,y}=await pdfBase('REPORTE DE HORAS EXTRAORDINARIAS',['PERÍODO DEL '+fds(R.D.ciclo.from)+' AL '+fds(R.D.ciclo.to)]);
     const r=rata(p),S=seccionesHE(p);
     let yy=pdfFicha(doc,y,[['NOMBRE',p.n,'N° DE EMPLEADO',p.num||'—'],['CÉDULA',p.ced||'—','RATA',rataTxt(r)],['CARGO',p.cargo||'—','SALARIO',p.sal?B(p.sal):'—'],['DEPARTAMENTO',titulo(R.dep),'ÁREA LABORADA',titulo(R.dep)]]);
     const body=[],fin=[];
-    S.forEach(g=>{body.push([{content:g.t,colSpan:4,styles:{fillColor:[233,238,245],fontStyle:'bold',halign:'left',textColor:[11,31,58]}}]);fin.push(0);
-      g.d.forEach(a=>{body.push([fds(a.fecha)+' · '+(a.dia||dia(a.fecha)),periodoHE(a),a.horas_extra,tardTxt(a)]);fin.push(g.fs?1:0);});
-      body.push([{content:'Subtotal · '+g.t.toLowerCase(),colSpan:2,styles:{halign:'right',fontStyle:'bold'}},{content:H(g.h),styles:{fontStyle:'bold'}},'']);fin.push(0);});
-    doc.autoTable({startY:yy,theme:'grid',head:[['DÍA','PERÍODO LABORADO','HORAS','OBSERVACIÓN']],body:body,
-      foot:[[{content:'TOTAL DE HORAS EXTRA',colSpan:2,styles:{halign:'right'}},H(p.he),''],[{content:'HORAS PAGADAS (parte entera, máximo 40)',colSpan:2,styles:{halign:'right'}},H(p.hp),monto(p.hp,r)],[{content:'TIEMPO COMPENSATORIO',colSpan:2,styles:{halign:'right'}},H(p.tx),'']],
-      columnStyles:{0:{cellWidth:110},1:{cellWidth:170},2:{cellWidth:60}},
-      styles:{fontSize:8.2,cellPadding:3.2,halign:'center',lineColor:[0,0,0],lineWidth:.4,textColor:[20,20,20]},headStyles:{fillColor:[238,242,247],textColor:[11,31,58]},footStyles:{fillColor:[217,217,217],textColor:[20,20,20],fontStyle:'bold'},
+    // Mismo formato que el de alimentación y transporte: Fecha | Día | Horario extraordinario (Desde, Hasta) | …
+    S.forEach(g=>{body.push([{content:g.t.toUpperCase(),colSpan:6,styles:{fillColor:[233,238,245],fontStyle:'bold',halign:'left',textColor:[11,31,58]}}]);fin.push(0);
+      g.d.forEach(a=>{body.push([fds(a.fecha),a.dia||dia(a.fecha),heDesde(a),heHasta(a),a.horas_extra,tardTxt(a)]);fin.push(g.fs?1:0);});
+      body.push([{content:'Subtotal · '+g.t.toLowerCase(),colSpan:4,styles:{halign:'right',fontStyle:'bold'}},{content:H(g.h),styles:{fontStyle:'bold'}},'']);fin.push(0);});
+    doc.autoTable({startY:yy,theme:'grid',head:[[{content:'FECHA',rowSpan:2},{content:'DÍA',rowSpan:2},{content:'HORARIO EXTRAORDINARIO',colSpan:2},{content:'HORAS',rowSpan:2},{content:'OBSERVACIÓN',rowSpan:2}],['Desde','Hasta']],body:body,
+      foot:[[{content:'TOTAL DE HORAS EXTRA',colSpan:4,styles:{halign:'right'}},H(p.he),''],[{content:'HORAS PAGADAS (parte entera, máximo 40)',colSpan:4,styles:{halign:'right'}},H(p.hp),monto(p.hp,r)],[{content:'TIEMPO COMPENSATORIO',colSpan:4,styles:{halign:'right'}},H(p.tx),'']],
+      columnStyles:{0:{cellWidth:62},1:{cellWidth:34},2:{cellWidth:62},3:{cellWidth:62},4:{cellWidth:52}},
+      styles:{fontSize:8,cellPadding:3,halign:'center',lineColor:[0,0,0],lineWidth:.5,textColor:[20,20,20]},headStyles:{fillColor:[238,242,247],textColor:[11,31,58]},footStyles:{fillColor:[217,217,217],textColor:[20,20,20],fontStyle:'bold'},
       didParseCell:d=>{if(d.section==='body'&&fin[d.row.index]&&!d.cell.raw.colSpan)d.cell.styles.fillColor=[255,243,214];},margin:{left:36,right:36}});
     doc.setFontSize(7.5);doc.setTextColor(90,90,90);doc.text('La hora extra inicia al cumplir las 8 horas de jornada (si hubo tardanza, inicia más tarde). Fines de semana y feriados resaltados.',36,doc.lastAutoTable.finalY+12);
     pdfPie(doc);previa(doc,'HORAS_EXTRA_'+clave(p.n)+'_'+R.D.ciclo.from+'.pdf');};
@@ -887,6 +910,7 @@ function tardanzas(p){const L=(p.asi||[]).filter(esTard);return {n:L.length,c:L.
 const tardTxt=a=>esTard(a)?'Tardanza '+a.tardanza_min+' min · '+(a.tardanza_compensada?'compensada':'no compensada'):'';
 const tardTag=a=>esTard(a)?'<span class="tag '+(a.tardanza_compensada?'t-cap':'t-bad')+'">'+esc(tardTxt(a))+'</span>':'';
 const periodoHE=a=>hora(a.he_desde||a.entrada)+' a '+hora(a.salida);
+const heDesde=a=>hora(a.he_desde||a.entrada),heHasta=a=>hora(a.salida);   // mismo formato que alimentación y transporte: Desde / Hasta
 function seccionesHE(p){const d=p.asi.filter(a=>a.horas_extra&&a.horas_extra!=='00:00'),hab=d.filter(a=>!noLab(p,a.fecha)),fs=d.filter(a=>noLab(p,a.fecha)),sum=L=>L.reduce((s,a)=>s+Hf(a.horas_extra),0);
   return [{t:'Días hábiles',d:hab,h:sum(hab),fs:0},{t:'Fines de semana y feriados',d:fs,h:sum(fs),fs:1}].filter(g=>g.d.length);}
 function seccionesVia(p){const d=(p.via&&p.via.dias)||[],hab=d.filter(x=>!noLab(p,x.fecha)),fs=d.filter(x=>noLab(p,x.fecha)),sm=(L,k)=>L.reduce((s,x)=>s+(+x[k]||0),0);
@@ -994,11 +1018,13 @@ function teFila(r,c){const d=c?String(c.digitos||'').split(''):[],val={B:[String
     ['U','V','W','X','Y','Z','AA','AB','AC','AD','AE'].forEach((L,i)=>{if(d[i]!=null)val[L]=[d[i],'n'];});val.AF=[c.horas,'n'];val.AG=[c.valor,'n'];val.AJ=['AF'+r+'*AG'+r,'f'];}
   return '<row r="'+r+'" ht="14.25" customHeight="1">'+TE_COLS.map(L=>{const x=val[L];return teCelda(L+r,TE_STY[L],x?x[0]:'',x?x[1]:'');}).join('')+'</row>';}
 function tePoner(xml,ref,v,t){const re=new RegExp('<c r="'+ref+'"( s="\\d+")?[^>]*?(/>|>[\\s\\S]*?</c>)');const m=xml.match(re);const s=m&&m[1]?m[1].match(/\d+/)[0]:'0';return m?xml.replace(re,teCelda(ref,s,v,t)):xml;}
-async function tePlantilla(){const [plant]=await Promise.all([fetch(BASE+'plantillas/PLANTILLA_TE.xlsx?v=20261016').then(r=>{if(!r.ok)throw new Error('No se pudo leer la plantilla oficial.');return r.arrayBuffer();}),lib('zip')]);return plant;}
+async function tePlantilla(){const [plant]=await Promise.all([fetch(BASE+'plantillas/PLANTILLA_TE.xlsx?v=20261228').then(r=>{if(!r.ok)throw new Error('No se pudo leer la plantilla oficial.');return r.arrayBuffer();}),lib('zip')]);return plant;}
 async function teArmar(plant,j){
   const zip=await window.JSZip.loadAsync(plant);let x=await zip.file('xl/worksheets/sheet1.xml').async('string');
   for(let r=11;r<=15;r++)x=x.replace(new RegExp('<row r="'+r+'"[^>]*>[\\s\\S]*?</row>'),teFila(r,j.colaboradores[r-11]||null));
   x=tePoner(x,'AH2',j.secuencial,'s');x=tePoner(x,'C5',j.periodo,'s');
+  // Firmas en blanco (pedido de la Dirección): los nombres de los jefes los escribe cada uno al firmar
+  ['B21','I21','O21','U21'].forEach(ref=>{x=x.replace(new RegExp('<c r="'+ref+'"( s="\\d+")?[^>]*?(/>|>[\\s\\S]*?</c>)'),(m,st)=>'<c r="'+ref+'"'+(st||'')+'/>');});
   const C=j.codigos||{};[['AI5',(C.cod1||[])[0]],['AI6',(C.cod2||[])[0]],['AJ6',(C.cod2||[])[1]],['AI7',(C.cod3||[])[0]],['AJ7',(C.cod3||[])[1]]].forEach(([ref,v])=>{if(v!==undefined&&v!=='')x=tePoner(x,ref,v,'n');});
   zip.file('xl/worksheets/sheet1.xml',x);
   return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'});
@@ -1009,8 +1035,7 @@ async function teGenerar(emps,desde,hasta,cods,btn){
   if(emps.length>5){toast('Máximo 5 colaboradores por planilla.');return;}
   if(!desde||!hasta){toast('Indique el período (desde y hasta).');return;}
   await conBoton(btn,async()=>{
-    const plant=await tePlantilla();
-    const j=await gas('planilla_te_datos',Object.assign({empleados:emps.join('||'),from:desde,to:hasta,pin:R.pin},cods||{}),60000);
+    const [plant,j]=await Promise.all([tePlantilla(),gas('planilla_te_datos',Object.assign({empleados:emps.join('||'),from:desde,to:hasta,pin:R.pin},cods||{}),60000)]);
     if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo obtener el número de la planilla.');
     const blob=await teArmar(plant,j),seq=String(j.secuencial).replace(/[^\w-]+/g,'');
     descargar(blob,(j.colaboradores.length===1?'PLANILLA_TE_'+clave(j.colaboradores[0].nombre):'PLANILLA_TE_LOTE')+'_'+desde+'_'+seq+'.xlsx');
@@ -1253,11 +1278,13 @@ document.addEventListener('click',e=>{
   if(id==='bRefBit'){refrescarSesion();return;}
   const p=R.fic?gente(R.dep).find(x=>x.n===R.fic):null;
   if(id==='bTEfic'&&p){if(!confirm('Se genera la planilla T.E. de '+titulo(p.n)+' para '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+' y usa el siguiente número oficial del formulario. ¿Continuar?'))return;
-    teCodigos().then(c=>teGenerar([p.jn||p.n],R.D.ciclo.from,R.D.ciclo.to,c,t));return;}
+    // Una sola llamada al servidor: los códigos ya cargados (o, si no, el servidor usa los guardados).
+    // Antes se pedían los códigos primero y eso sumaba una segunda vuelta completa al servidor (~5–10 s).
+    teGenerar([p.jn||p.n],R.D.ciclo.from,R.D.ciclo.to,R.te.cods?teCodsActuales():{},t);return;}
   if(id==='pdfAsi'&&p){conBoton(t,pdfAsistencia(p));return;}
   if(id==='pdfHE'&&p){conBoton(t,pdfHE(p));return;}
-  if(id==='xlsHEp'&&p){const r=rata(p),F=firmasJefe(),fl=[];seccionesHE(p).forEach(g=>{fl.push({sec:g.t});g.d.forEach(a=>fl.push({fin:g.fs,v:[fds(a.fecha),a.dia||dia(a.fecha),periodoHE(a),a.horas_extra,tardTxt(a)]}));fl.push({sub:['Subtotal · '+g.t.toLowerCase(),'','',H(g.h),'']});});
-    conBoton(t,()=>excel('HORAS_EXTRA_'+clave(p.n),'Reporte de horas extraordinarias · '+titulo(p.n),metaCiclo().concat([['N° de empleado',p.num||''],['Cédula',p.ced||''],['Cargo',p.cargo||''],['Rata',rataTxt(r)]]),[{h:'Fecha',w:12},{h:'Día',w:7},{h:'Período laborado',w:26},{h:'Horas',w:10},{h:'Observación',w:34}],fl,
+  if(id==='xlsHEp'&&p){const r=rata(p),F=firmasJefe(),fl=[];seccionesHE(p).forEach(g=>{fl.push({sec:g.t});g.d.forEach(a=>fl.push({fin:g.fs,v:[fds(a.fecha),a.dia||dia(a.fecha),heDesde(a),heHasta(a),a.horas_extra,tardTxt(a)]}));fl.push({sub:['Subtotal · '+g.t.toLowerCase(),'','','',H(g.h),'']});});
+    conBoton(t,()=>excel('HORAS_EXTRA_'+clave(p.n),'Reporte de horas extraordinarias · '+titulo(p.n),metaCiclo().concat([['N° de empleado',p.num||''],['Cédula',p.ced||''],['Cargo',p.cargo||''],['Rata',rataTxt(r)]]),[{h:'Fecha',w:12},{h:'Día',w:7},{h:'Horario desde',w:12},{h:'Horario hasta',w:12},{h:'Horas',w:10},{h:'Observación',w:34}],fl,
       {pie:[['Total de horas extra',H(p.he)],['Horas pagadas',H(p.hp)+' h · '+monto(p.hp,r)],['Tiempo compensatorio',H(p.tx)],['Preparado por',[F.prep.n,F.prep.c].filter(Boolean).join(' · ')],['V° B°',[F.vb.n,F.vb.c].filter(Boolean).join(' · ')]]}));return;}
   if(id==='pdfVia'&&p){conBoton(t,pdfViaticos(p));return;}
   if(id==='xlsAsi'&&p){conBoton(t,()=>excel('ASISTENCIA_'+clave(p.n),'Registro de asistencia · '+titulo(p.n),metaCiclo(),[{h:'Fecha',w:12},{h:'Día',w:7},{h:'Entrada',w:11},{h:'Salida',w:11},{h:'Trabajadas',w:11},{h:'Extra',w:9},{h:'Observación',w:34}],
@@ -1343,241 +1370,174 @@ async function cargarTxt(emp, fresco, silencioso){
   }
 }
 
+/* ── Art. 100 RIP 2026: vigencia del tiempo compensatorio ──────────────────
+   · Se usa dentro del mismo año fiscal (enero–diciembre) en que se generó.
+   · Lo generado en el último trimestre (oct–dic) puede trasladarse a los 3 primeros meses
+     del año siguiente, con justificación del jefe y autorización del superior.
+   · El T.C. de un ciclo se acredita al cierre del ciclo (el día 15): esa fecha define su año.
+   · Los usos consumen primero lo más antiguo que seguía vigente en la fecha del uso (FIFO).
+   Lo que no se usó antes de su vencimiento queda vencido y no cuenta en el saldo. */
+function txtVig(d,hoyIn){
+  const hoy=hoyIn||sello().slice(0,10),H2=s=>legH(s);
+  const per=[];
+  (d.movimientos||[]).forEach(m=>{
+    let g='',h=0;
+    if(m.tipo==='APERTURA'){g=String(d.empalme_fecha_corte||m.fecha||'').slice(0,10);h=+d.empalme_horas||H2(m.generado_hhmm);}
+    else{const x=String(m.ciclo||'').match(/_a_(\d{4}-\d{2}-\d{2})/);g=x?x[1]:String(m.fecha||'').slice(0,10);h=H2(m.generado_hhmm);}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(g))g=hoy;
+    const y=+g.slice(0,4),q4=+g.slice(5,7)>=10;
+    per.push({m,g,h:Math.max(0,h),fy:y,q4,fin:y+'-12-31',vence:q4?(y+1)+'-03-31':y+'-12-31',tom:0,plan:0});
+  });
+  per.sort((a,b)=>a.g.localeCompare(b.g));
+  let sobre=0;
+  const usos=(d.usos_detalle||[]).slice().sort((a,b)=>String(a.fecha_uso||a.fecha).localeCompare(String(b.fecha_uso||b.fecha)));
+  usos.forEach(u=>{const f=String(u.fecha_uso||u.fecha||'').slice(0,10),fut=f>hoy||u.estado==='PLANIFICADO';let r=+(u.horas_usadas||u.horas||0);
+    for(const p of per){if(r<=1e-9)break;if(p.vence<f)continue;const lib=p.h-p.tom-p.plan;if(lib<=1e-9)continue;const t=Math.min(lib,r);fut?p.plan+=t:p.tom+=t;r-=t;}
+    if(r>1e-9)sobre+=r;});
+  let saldo=0,vencido=0,prox=null;
+  per.forEach(p=>{p.resto=Math.max(0,p.h-p.tom-p.plan);
+    if(p.vence<hoy){p.est='vencido';vencido+=p.resto;}
+    else{p.est=p.q4&&hoy>p.fin?'prorroga':'vigente';saldo+=p.resto;
+      p.lim=p.est==='vigente'&&!p.q4?p.fin:p.vence;   // lo del último trimestre llega hasta marzo (con autorización)
+      if(p.resto>1e-9&&(!prox||p.lim<prox.f))prox={f:p.lim,h:0};}});
+  if(prox){prox.h=per.filter(p=>p.est!=='vencido'&&p.resto>1e-9&&p.lim===prox.f).reduce((s,p)=>s+p.resto,0);}
+  const prorrogable=per.filter(p=>p.est==='vigente'&&p.q4).reduce((s,p)=>s+p.resto,0);
+  return {per,saldo,vencido,prox,prorrogable,sobre,
+    tomado:per.reduce((s,p)=>s+p.tom,0),plan:per.reduce((s,p)=>s+p.plan,0),gen:per.reduce((s,p)=>s+p.h,0)};
+}
+const txtEst=p=>p.est==='vencido'?'<span class="chip" style="background:var(--bad-bg);color:var(--bad)">Vencido '+fds(p.vence)+'</span>'
+  :p.est==='prorroga'?'<span class="chip" style="background:var(--warn-bg);color:var(--warn)" title="Trasladado al año siguiente: requiere justificación del jefe y autorización del superior">En prórroga · vence '+fds(p.vence)+'</span>'
+  :'<span class="chip" style="background:var(--good-bg);color:var(--good)">Vigente · '+fds(p.fin)+(p.q4?' (prorrogable a '+fds(p.vence)+')':'')+'</span>';
+
 function pintarTxt(d){
   const movs=d.movimientos||[];
-
-  // Estado del modo ajuste (por render)
-  window.__txtModo = window.__txtModo || {activo:false, habilitado:false};
+  window.__txtModo = window.__txtModo || {activo:false, habilitado:false, vencidos:false};
   const M = window.__txtModo;
+  const V=txtVig(d);
+  d.__vig=V;
 
-  const alertaSobregiro = d.sobregiro
-    ? `<div class="aviso" style="background:var(--bad-bg);border-color:#fca5a5;color:var(--bad)">
-         El saldo está sobregirado: se ha tomado más tiempo del acumulado. Requiere revisión.
-       </div>` : '';
-
+  const alertaSobregiro = (d.sobregiro||V.sobre>1e-9)
+    ? `<div class="aviso" style="background:var(--bad-bg);color:var(--bad)">Se ha tomado más tiempo del que estaba vigente en la fecha de uso (${legHH(V.sobre)} h sin respaldo). Requiere revisión.</div>` : '';
   const avisoSinConfig = d.sin_config_txt
-    ? `<div class="aviso" style="background:var(--warn-bg);border-color:#fcd34d;color:var(--warn)">
-         Este colaborador no tiene configuración de tiempo compensatorio en el catálogo
-         (CALC_HE_TXT_BEN), por eso el generado aparece en cero aunque tenga horas extra.
-         Regístralo en el catálogo para que el sistema calcule su tiempo.
-       </div>` : '';
+    ? `<div class="aviso" style="background:var(--warn-bg);color:var(--warn)">Sin configuración de tiempo compensatorio en el catálogo (CALC_HE_TXT_BEN): el generado aparece en cero aunque tenga horas extra.</div>` : '';
 
-  // KPIs: un saldo protagonista, sin realidades en tensión
   const kpis = `
   <div class="kpis">
-    <div class="kpi" style="border:2px solid var(--blue)">
-      <div class="kpi-l">Saldo disponible</div>
-      <div class="kpi-v" style="${d.sobregiro?'color:var(--bad)':'color:var(--blue)'}">${d.saldo_actual_hhmm||'00:00'}</div>
-      <div class="kpi-s">tiempo compensatorio a favor</div></div>
-    <div class="kpi"><div class="kpi-l">Generado</div><div class="kpi-v">${d.total_generado_hhmm||'00:00'}</div>
-      <div class="kpi-s">acumulado del período</div></div>
-    <div class="kpi"><div class="kpi-l">Tomado</div><div class="kpi-v">${d.total_tomado_hhmm||'00:00'}</div>
-      <div class="kpi-s">usos registrados</div></div>
+    <div class="kpi" style="background:#dbeafe"><div class="kpi-l">Saldo vigente</div>
+      <div class="kpi-v" style="color:${V.saldo<0?'var(--bad)':'var(--blue)'}">${legHH(V.saldo)}</div>
+      <div class="kpi-s">${V.prox?'vencen '+legHH(V.prox.h)+' h el '+fds(V.prox.f):'sin vencimientos próximos'}${V.prorrogable>1e-9?' · '+legHH(V.prorrogable)+' h prorrogables':''}</div></div>
+    <div class="kpi" style="${V.vencido>1e-9?'background:var(--bad-bg)':''}"><div class="kpi-l">Vencido · Art. 100</div>
+      <div class="kpi-v" style="${V.vencido>1e-9?'color:var(--bad)':''}">${legHH(V.vencido)}</div>
+      <div class="kpi-s">no usado a tiempo</div></div>
+    <div class="kpi"><div class="kpi-l">Generado · tomado</div><div class="kpi-v">${legHH(V.gen)} · ${legHH(V.tomado)}</div>
+      <div class="kpi-s">${V.plan>1e-9?legHH(V.plan)+' h planificadas':'desde el inicio del registro'}</div></div>
     <div class="kpi"><div class="kpi-l">Horas extra pagadas</div><div class="kpi-v">${d.he_pagadas_hhmm||'00:00'}</div>
-      <div class="kpi-s">B/. ${Number(d.he_monto_usd||0).toFixed(2)} · bolsón aparte</div></div>
+      <div class="kpi-s">B/. ${Number(d.he_monto_usd||0).toFixed(2)} · aparte del T.C.</div></div>
   </div>`;
 
-  // Formulario de registro de uso (evento con fecha)
-  const hoy = new Date().toISOString().slice(0,10);
+  const hoy = sello().slice(0,10);
   const formUso = `
   <div class="panel">
-    <div class="panel-h">
-      <div><div class="panel-t">Registrar uso de tiempo</div>
-        <div class="kpi-s">El colaborador usa horas de su saldo · se registra cada uso con su fecha</div></div>
-      <span id="txt-saldochip" style="font-family:var(--mono);font-weight:700;padding:5px 12px;border-radius:6px;background:var(--good-bg);color:var(--good)">Saldo: ${d.saldo_actual_hhmm||'00:00'}</span>
-    </div>
-    <div class="row" style="align-items:flex-end;padding:16px 18px;gap:16px">
-      <div class="fld" style="flex:0 0 auto"><label for="txt-fecha">Fecha de uso</label>
-        <input type="date" id="txt-fecha" value="${hoy}" style="min-width:150px"></div>
+    <div class="row" style="align-items:flex-end;padding:10px 14px;gap:12px;flex-wrap:wrap">
+      <div class="fld" style="flex:0 0 auto"><label for="txt-fecha">Registrar uso · fecha</label>
+        <input type="date" id="txt-fecha" value="${hoy}" style="min-width:145px"></div>
       <div class="fld" style="flex:0 0 auto"><label for="txt-horas">Horas</label>
-        <input type="number" id="txt-horas" min="0.5" step="0.5" value="1" style="width:100px"></div>
-      <div class="fld" style="flex:1 1 auto;min-width:220px"><label for="txt-nota">Nota (opcional)</label>
+        <input type="number" id="txt-horas" min="0.5" step="0.5" value="1" style="width:84px"></div>
+      <div class="fld" style="flex:1 1 200px"><label for="txt-nota">Nota (opcional)</label>
         <input type="text" id="txt-nota" placeholder="Motivo / referencia" style="width:100%"></div>
-      <div class="fld" style="flex:0 0 auto"><label style="visibility:hidden">Acción</label>
-        <button class="btn btn-main" style="height:38px" onclick="txtRegistrarUso(this)">Registrar uso</button></div>
+      <button class="btn btn-main" style="height:38px" onclick="txtRegistrarUso(this)">Registrar uso</button>
+      <span id="txt-saldochip" style="font-family:var(--mono);font-weight:700;padding:6px 10px;border-radius:6px;background:var(--good-bg);color:var(--good);align-self:center">Vigente: ${legHH(V.saldo)}</span>
     </div>
-    <div style="padding:0 18px 16px">
-      <div class="aviso">
-        El tiempo compensatorio se usa dentro de la jornada regular. Se consume
-        el saldo más antiguo vigente primero (como las vacaciones).
-        <div style="margin-top:8px;padding-top:8px;border-top:1px solid #bfd4ee;font-size:11.5px">
-          <strong>Artículo 100 · Uso del tiempo compensatorio (RIP 2026):</strong>
-          «El tiempo compensatorio acumulado por el servidor público deberá ser
-          utilizado dentro de su jornada regular de trabajo, y durante el mismo
-          año fiscal en que se haya generado. De manera excepcional, únicamente
-          podrá trasladarse a la vigencia fiscal siguiente el tiempo extraordinario
-          acumulado durante el último trimestre del año fiscal; en estos casos,
-          deberá utilizarse dentro de los tres (3) primeros meses del nuevo año
-          fiscal. La postergación deberá estar debidamente justificada por el jefe
-          inmediato y contar con la autorización del superior jerárquico.»
-          <br><span style="color:var(--muted)">
-          El sistema aplica el consumo por antigüedad (FIFO). El vencimiento por
-          año fiscal aún no descuenta del saldo: durante esta etapa de implementación
-          se muestran los saldos reales (incluidos negativos) para el corte inicial.</span>
-        </div>
-      </div>
-    </div>
+    <details style="padding:0 14px 10px;font-size:12.5px;color:var(--muted)"><summary style="cursor:pointer">Cómo se aplica el Artículo 100 (RIP 2026)</summary>
+      <div style="padding:8px 0 2px;line-height:1.45">«El tiempo compensatorio acumulado por el servidor público deberá ser utilizado dentro de su jornada regular de trabajo, y durante el mismo año fiscal en que se haya generado. De manera excepcional, únicamente podrá trasladarse a la vigencia fiscal siguiente el tiempo extraordinario acumulado durante el último trimestre del año fiscal. En estos casos, dicho tiempo compensatorio deberá ser utilizado dentro de los tres (3) primeros meses del nuevo año fiscal. La postergación … deberá estar debidamente justificada por el jefe inmediato … y contar con la autorización del superior jerárquico correspondiente.»<br>
+      <b>En el sistema:</b> el T.C. de cada ciclo se acredita al cierre (día 15) y vence el 31 de diciembre de ese año; lo de los ciclos que cierran en octubre, noviembre y diciembre puede usarse hasta el 31 de marzo siguiente con la autorización. Cada uso descuenta lo más antiguo que seguía vigente en esa fecha. Lo no usado a tiempo queda <b>vencido</b> y no cuenta en el saldo.</div></details>
   </div>`;
 
-  // Filas del libro
-  const chipOrigen = (o,ajustado)=>{
-    if(o==='LISTAS') return '<span class="chip" style="background:var(--warn-bg);color:var(--warn)">Listas físicas</span>';
+  const chipOrigen = (o)=>{
+    if(o==='LISTAS') return '<span class="chip" style="background:var(--warn-bg);color:var(--warn)">Listas</span>';
     if(o==='MIXTO')  return '<span class="chip" style="background:#e0e7ff;color:#3730a3">Mixto</span>';
-    return '<span class="chip" style="background:#eef2f7;color:#5b6b7d">Biométrico</span>';
+    return '<span class="chip">Biométrico</span>';
   };
   const editable = M.activo && M.habilitado;
-  const filas=movs.map(m=>{
-    const esCiclo = m.tipo==='CICLO';
-    const _hhmm = (m.generado_hhmm||'00:00').split(':');
-    const _hh = _hhmm[0]||'0', _mm = _hhmm[1]||'0';
-    const tiempoCell = (editable && esCiclo)
-      ? `<span style="display:inline-flex;align-items:center;gap:3px;justify-content:center">
-           <input type="number" min="0" class="num" value="${parseInt(_hh,10)}" title="Horas" data-ciclo-h="${m.ciclo}"
-             style="width:52px;text-align:center;font-family:var(--mono);border:1px solid var(--blue);border-radius:5px;padding:5px 4px;background:#fffdf5"
-             onchange="txtSetTiempoHM('${m.ciclo}','h',this.value)">
-           <span style="color:var(--muted);font-family:var(--mono)">:</span>
-           <input type="number" min="0" max="59" class="num" value="${parseInt(_mm,10)}" title="Minutos" data-ciclo-m="${m.ciclo}"
-             style="width:52px;text-align:center;font-family:var(--mono);border:1px solid var(--blue);border-radius:5px;padding:5px 4px;background:#fffdf5"
-             onchange="txtSetTiempoHM('${m.ciclo}','m',this.value)">
-         </span>`
-      : `<span class="num">${m.generado_hhmm||'—'}</span>`;
-    const origenCell = (editable && esCiclo)
-      ? `<select data-ciclo-origen="${m.ciclo}" style="font-size:12px;border:1px solid var(--blue);border-radius:5px;padding:4px 6px;background:#fffdf5" onchange="txtSetOrigen('${m.ciclo}',this.value)">
-           <option value="BIO"    ${m.origen==='BIO'?'selected':''}>Biométrico</option>
-           <option value="LISTAS" ${m.origen==='LISTAS'?'selected':''}>Listas físicas</option>
-           <option value="MIXTO"  ${m.origen==='MIXTO'?'selected':''}>Mixto</option>
-         </select>`
-      : chipOrigen(m.origen, m.ajustado);
-    const accionCell = (editable && esCiclo && m.ajustado)
-      ? `<button class="btn" style="padding:3px 9px;font-size:12px" title="Volver este período al valor del biométrico" onclick="txtDeshacerAjuste('${m.ciclo}',this)">Deshacer</button>`
-      : '';
-    const capCell = (editable && esCiclo)
-      ? `<input type="number" min="0" step="0.5" value="${m.cap_pago!=null?m.cap_pago:''}" placeholder="40"
-           data-ciclo-cap="${m.ciclo}" title="Horas de este ciclo que van a pago; el resto va a tiempo compensatorio. Vacío = automático (40 h)."
-           style="width:64px;text-align:center;font-family:var(--mono);border:1px solid ${m.cap_pago!=null?'#BA7517':'var(--line)'};border-radius:6px;padding:5px 4px;background:${m.cap_pago!=null?'#FAEEDA':'#fff'}"
-           onchange="txtGuardarCap('${m.ciclo}',this.value,this)">`
-      : '';
-    return `
-    <tr class="${m.tipo==='APERTURA'?'apertura':''}" data-ciclo="${m.ciclo||''}">
-      <td class="l">${m.periodo||''}</td>
-      <td class="num">${tiempoCell}</td>
-      ${editable?`<td class="num">${capCell}</td>`:''}
-      <td class="num" style="color:${m.tomado_hhmm?'#1e7e34':'#bbb'};font-weight:${m.tomado_hhmm?'700':'400'}">${m.tomado_hhmm||'—'}</td>
-      <td class="num" style="color:${m.planificado_hhmm?'#b8860b':'#bbb'};font-weight:${m.planificado_hhmm?'700':'400'}">${m.planificado_hhmm||'—'}</td>
-      <td class="num"><strong style="color:${m.acumulado_negativo?'#c0392b':'inherit'}">${m.acumulado_hhmm||''}</strong></td>
-      <td class="l">${m.tipo==='APERTURA'?'<span class="chip" style="background:var(--warn-bg);color:var(--warn)">Listas físicas</span>':origenCell}</td>
-      ${editable?`<td style="text-align:center">${accionCell}</td>`:''}
+  const fila=p=>{
+    const m=p.m,esCiclo=m.tipo==='CICLO';
+    const _hhmm=(m.generado_hhmm||'00:00').split(':'),_hh=_hhmm[0]||'0',_mm=_hhmm[1]||'0';
+    const inS='width:50px;text-align:center;font-family:var(--mono);border:1px solid var(--blue);border-radius:5px;padding:4px 3px;background:#fffdf5';
+    const tiempoCell=(editable&&esCiclo)
+      ? `<span style="display:inline-flex;align-items:center;gap:3px"><input type="number" min="0" class="num" value="${parseInt(_hh,10)}" title="Horas" data-ciclo-h="${m.ciclo}" style="${inS}" onchange="txtSetTiempoHM('${m.ciclo}','h',this.value)"><span>:</span><input type="number" min="0" max="59" class="num" value="${parseInt(_mm,10)}" title="Minutos" data-ciclo-m="${m.ciclo}" style="${inS}" onchange="txtSetTiempoHM('${m.ciclo}','m',this.value)"></span>`
+      : (m.tipo==='APERTURA'?legHH(p.h):(m.generado_hhmm||'—'));
+    const origenCell=(editable&&esCiclo)
+      ? `<select data-ciclo-origen="${m.ciclo}" style="font-size:12px;border:1px solid var(--blue);border-radius:5px;padding:3px 5px;background:#fffdf5" onchange="txtSetOrigen('${m.ciclo}',this.value)"><option value="BIO" ${m.origen==='BIO'?'selected':''}>Biométrico</option><option value="LISTAS" ${m.origen==='LISTAS'?'selected':''}>Listas físicas</option><option value="MIXTO" ${m.origen==='MIXTO'?'selected':''}>Mixto</option></select>`
+      : (m.tipo==='APERTURA'?'<span class="chip" style="background:var(--warn-bg);color:var(--warn)">Saldo anterior</span>':chipOrigen(m.origen));
+    const capCell=(editable&&esCiclo)?`<input type="number" min="0" step="0.5" value="${m.cap_pago!=null?m.cap_pago:''}" placeholder="40" data-ciclo-cap="${m.ciclo}" title="Horas de este ciclo que van a pago; el resto va a T.C. Vacío = automático (40 h)." style="width:60px;text-align:center;font-family:var(--mono);border:1px solid ${m.cap_pago!=null?'#BA7517':'var(--line)'};border-radius:6px;padding:4px 3px;background:${m.cap_pago!=null?'#FAEEDA':'#fff'}" onchange="txtGuardarCap('${m.ciclo}',this.value,this)">`:'';
+    const accionCell=(editable&&esCiclo&&m.ajustado)?`<button class="btn" style="padding:3px 9px;font-size:12px" title="Volver este período al valor del biométrico" onclick="txtDeshacerAjuste('${m.ciclo}',this)">Deshacer</button>`:'';
+    return `<tr class="${m.tipo==='APERTURA'?'apertura':''}" data-ciclo="${m.ciclo||''}" style="${p.est==='vencido'?'color:#8a94a3':''}">
+      <td class="l">${m.tipo==='APERTURA'?'Saldo anterior al '+fds(p.g):(m.periodo||'')}</td>
+      <td class="num">${tiempoCell}</td>${editable?`<td class="num">${capCell}</td>`:''}
+      <td class="num">${p.tom>1e-9?'<b style="color:#1e7e34">'+legHH(p.tom)+'</b>':'—'}${p.plan>1e-9?' <span style="color:#b8860b" title="planificado">+'+legHH(p.plan)+'</span>':''}</td>
+      <td class="num"><b style="${p.est==='vencido'&&p.resto>1e-9?'text-decoration:line-through':''}">${legHH(p.resto)}</b></td>
+      <td class="l">${txtEst(p)}</td>
+      <td class="l">${origenCell}</td>${editable?`<td style="text-align:center">${accionCell}</td>`:''}
     </tr>`;
-  }).join('');
-
+  };
+  const venc=V.per.filter(p=>p.est==='vencido'),vig=V.per.filter(p=>p.est!=='vencido');
+  const nCol=6+(editable?2:0);
+  const filaVenc=venc.length?`<tr><td colspan="${nCol}" style="padding:0"><button type="button" class="btn" style="width:100%;border:0;border-radius:0;background:#f7f8fa;text-align:left;padding:8px 12px;font-size:12.5px" onclick="window.__txtModo.vencidos=!window.__txtModo.vencidos;txtRerender()">${M.vencidos||editable?'▾ Ocultar':'▸ Ver'} ${venc.length} período${venc.length>1?'s':''} vencido${venc.length>1?'s':''} · ${legHH(V.vencido)} h sin usar a tiempo</button></td></tr>`:'';
   const cuerpoLibro = movs.length ? `
       <table>
-        <thead><tr>
-          <th style="text-align:left">Período</th>
-          <th>Tiempo generado</th>
-          ${editable?'<th title="Horas de este ciclo que van a pago; el resto va a tiempo compensatorio. Vacío = automático (40 h).">Tope pago</th>':''}
-          <th title="Tiempo ya usado (fecha pasada)">Tomado</th>
-          <th title="Tiempo pedido por anticipado (fecha futura)">Planificado</th>
-          <th>Acumulado</th>
-          <th style="text-align:left">Origen</th>${editable?'<th style="width:100px"></th>':''}
-        </tr></thead>
-        <tbody>${filas}</tbody>
-      </table>
-      <div class="kpi-s" style="padding:8px 4px 0;display:flex;gap:16px;flex-wrap:wrap">
-        <span><span style="display:inline-block;width:10px;height:10px;background:#1e7e34;border-radius:2px;margin-right:4px"></span>Tomado (ya usado)</span>
-        <span><span style="display:inline-block;width:10px;height:10px;background:#b8860b;border-radius:2px;margin-right:4px"></span>Planificado (a futuro)</span>
-        <span><span style="display:inline-block;width:10px;height:10px;background:#c0392b;border-radius:2px;margin-right:4px"></span>Acumulado en negativo (sobregiro)</span>
-      </div>`
-    : `<div class="msg" style="padding:16px">Este colaborador no tiene movimientos de tiempo compensatorio.</div>`;
+        <thead><tr><th style="text-align:left">Período</th><th>Generado</th>${editable?'<th title="Horas de este ciclo que van a pago; el resto va a T.C. Vacío = automático (40 h).">Tope pago</th>':''}<th title="Tomado (ya usado) y planificado (a futuro)">Usado</th><th>Queda</th><th style="text-align:left">Vigencia (Art. 100)</th><th style="text-align:left">Origen</th>${editable?'<th></th>':''}</tr></thead>
+        <tbody>${filaVenc}${(M.vencidos||editable)?venc.map(fila).join(''):''}${vig.map(fila).join('')||`<tr><td colspan="${nCol}" class="msg" style="padding:12px">No hay tiempo vigente.</td></tr>`}</tbody>
+        <tfoot><tr><td class="l"><b>Saldo vigente</b></td><td class="num">${legHH(V.gen)}</td>${editable?'<td></td>':''}<td class="num">${legHH(V.tomado+V.plan)}</td><td class="num"><b>${legHH(V.saldo)}</b></td><td class="l" colspan="${editable?3:2}">${V.vencido>1e-9?'Vencido: '+legHH(V.vencido)+' h':''}</td></tr></tfoot>
+      </table>`
+    : `<div class="msg" style="padding:14px">Este colaborador no tiene movimientos de tiempo compensatorio.</div>`;
 
   const previoActual = (d.empalme_registrado && d.empalme_horas)
     ? `Saldo anterior registrado: <strong>${d.empalme_horas} h</strong>${d.empalme_registrado_por?' · por '+d.empalme_registrado_por:''}`
     : 'Sin saldo anterior registrado.';
   const barraModo = M.activo ? `
     <div style="background:#fafbfc;border-bottom:1px solid var(--line-soft)">
-      <div class="row" style="padding:12px 18px;align-items:center;gap:12px">
-        <span class="kpi-s" style="color:var(--good);font-weight:700">
-          Ajuste habilitado — corrige el tiempo y el origen de los períodos que necesites.</span>
+      <div class="row" style="padding:10px 14px;align-items:center;gap:12px">
+        <span class="kpi-s" style="color:var(--good);font-weight:700">Ajuste habilitado — corrige el tiempo y el origen de los períodos que necesites.</span>
         <button class="btn" onclick="txtTogglePrevio()">Registrar saldo anterior</button>
         <button class="btn btn-main" onclick="txtGuardarAjustes(this)">Guardar y salir del modo</button>
       </div>
-      <div id="txt-previo-form" style="display:none;padding:0 18px 14px">
-        <div class="aviso" style="margin:0 0 10px">
-          Si el colaborador tenía tiempo compensatorio acumulado <b>antes</b> de que el biométrico
-          tenga datos, regístralo aquí. Se sumará como saldo inicial. ${previoActual}
-        </div>
+      <div id="txt-previo-form" style="display:none;padding:0 14px 12px">
+        <div class="aviso" style="margin:0 0 10px">Si el colaborador tenía tiempo compensatorio acumulado <b>antes</b> de que el biométrico tenga datos, regístralo aquí. ${previoActual}</div>
         <div class="row" style="align-items:flex-end;gap:14px">
-          <div class="fld" style="flex:0 0 auto"><label for="emp-horas">Horas previas</label>
-            <input type="number" id="emp-horas" min="0" step="0.5" value="${d.empalme_horas||0}" style="width:120px"></div>
-          <div class="fld" style="flex:0 0 auto"><label for="emp-corte">Fecha de corte</label>
-            <input type="date" id="emp-corte" value="${d.empalme_fecha_corte||'2025-09-15'}" style="min-width:150px"></div>
-          <div class="fld" style="flex:1 1 auto;min-width:200px"><label for="emp-just">Justificación</label>
-            <input type="text" id="emp-just" placeholder="Origen del saldo previo" value="${(d.empalme_justificacion||'').replace(/"/g,'&quot;')}" style="width:100%"></div>
-          <div class="fld" style="flex:0 0 auto"><label style="visibility:hidden">Acción</label>
-            <button class="btn btn-main" style="height:38px" onclick="txtGuardarPrevio(this)">Guardar saldo anterior</button></div>
+          <div class="fld" style="flex:0 0 auto"><label for="emp-horas">Horas previas</label><input type="number" id="emp-horas" min="0" step="0.5" value="${d.empalme_horas||0}" style="width:120px"></div>
+          <div class="fld" style="flex:0 0 auto"><label for="emp-corte">Fecha de corte</label><input type="date" id="emp-corte" value="${d.empalme_fecha_corte||'2025-09-15'}" style="min-width:150px"></div>
+          <div class="fld" style="flex:1 1 auto;min-width:200px"><label for="emp-just">Justificación</label><input type="text" id="emp-just" placeholder="Origen del saldo previo" value="${(d.empalme_justificacion||'').replace(/"/g,'&quot;')}" style="width:100%"></div>
+          <div class="fld" style="flex:0 0 auto"><label style="visibility:hidden">Acción</label><button class="btn btn-main" style="height:38px" onclick="txtGuardarPrevio(this)">Guardar saldo anterior</button></div>
         </div>
       </div>
     </div>` : '';
 
+  const usos=(d.usos_detalle||d.usos||[]);
+  const filasUsos = usos.slice().sort((a,b)=>String(a.fecha_uso||a.fecha).localeCompare(String(b.fecha_uso||b.fecha))).map(u=>{
+    const esPlan=u.estado==='PLANIFICADO';
+    return `<tr style="background:${esPlan?'#fffdf5':'transparent'}"><td class="num">${fds((u.fecha_uso||u.fecha||'').slice(0,10))}</td><td class="num">${Number(u.horas_usadas||u.horas||0).toFixed(1)}</td>
+      <td>${esPlan?'<span class="chip" style="background:#fdf3d7;color:#b8860b">Planificado</span>':'<span class="chip" style="background:#e3f4e8;color:#1e7e34">Tomado</span>'}</td>
+      <td class="l" style="font-size:12px">${u.nota||''}</td><td class="l" style="font-size:12px">${u.aprobado_por||u.por||''}</td>
+      <td><button class="btn" style="padding:3px 9px;font-size:12px" onclick="txtEliminarUso('${(u.seq_num||u.seq||'')}',this)">✕</button></td></tr>`;}).join('');
+
   const libro = `
   <div class="panel">
     <div class="panel-h">
-      <div><div class="panel-t">Registro de tiempo compensatorio</div>
-        <div class="kpi-s">${d.employee||''}</div></div>
-      <div style="display:flex;gap:8px">
-        <button class="btn" onclick="txtToggleModo()">${M.activo?'Cerrar ajuste':'Ajustar períodos'}</button>
+      <div><div class="panel-t">Registro de tiempo compensatorio</div><div class="kpi-s">${vig.length} período${vig.length===1?'':'s'} vigente${vig.length===1?'':'s'}${venc.length?' · '+venc.length+' vencido'+(venc.length>1?'s':''):''} · los usos descuentan lo más antiguo vigente</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" onclick="txtToggleModo()" title="Corregir el tiempo de un período según la lista de asistencia física">${M.activo?'Cerrar ajuste':'Ajustar períodos'}</button>
         <button class="btn" onclick="imprimirTxt(this)">Generar PDF</button>
         <button class="btn" onclick="imprimirTxtExcel(this)">Generar Excel</button>
       </div>
     </div>
     ${barraModo}
-    <div class="aviso">
-      Cada período muestra el <b>tiempo generado</b> a partir de los registros. Si tu
-      <b>lista de asistencia física</b> indica un valor distinto, entra en <b>“Ajustar períodos”</b>
-      y corrígelo. El tiempo usado se descuenta del <b>período más antiguo con saldo</b> (primero en
-      entrar, primero en salir), igual que las vacaciones: por eso el <b>tomado</b> y el
-      <b>planificado</b> aparecen en los períodos viejos, no en la fecha en que se usó.
-    </div>
     <div style="padding:0">${cuerpoLibro}</div>
-  </div>
-  <div class="kpi-s" style="padding:0 4px 14px">
-    El acumulado arrastra el saldo período a período. El tiempo compensatorio es distinto de las horas extra pagadas.
+    ${usos.length?`<div class="panel-h" style="border-top:1px solid var(--line)"><div class="panel-t" style="font-size:14px">Usos registrados <span class="kpi-s">(${usos.length})</span></div><button class="btn" onclick="imprimirTxt(this)">Comprobante para el colaborador</button></div>
+      <div style="padding:0"><table><thead><tr><th>Fecha de uso</th><th>Horas</th><th>Estado</th><th style="text-align:left">Nota</th><th style="text-align:left">Registró</th><th></th></tr></thead><tbody>${filasUsos}</tbody></table></div>`
+      :'<div class="kpi-s" style="padding:9px 14px;border-top:1px solid var(--line)">Sin usos registrados.</div>'}
   </div>`;
 
-  // Historial de usos
-  const usos=(d.usos_detalle||d.usos||[]);
-  const filasUsos = usos.length ? usos.slice().sort((a,b)=>String(a.fecha_uso||a.fecha).localeCompare(String(b.fecha_uso||b.fecha))).map(u=>{
-    const esPlan = u.estado==='PLANIFICADO';
-    const chip = esPlan
-      ? '<span class="chip" style="background:#fdf3d7;color:#b8860b">Planificado</span>'
-      : '<span class="chip" style="background:#e3f4e8;color:#1e7e34">Tomado</span>';
-    return `
-    <tr style="background:${esPlan?'#fffdf5':'transparent'}">
-      <td class="num">${(u.fecha_uso||u.fecha||'').slice(0,10)}</td>
-      <td class="num">${Number(u.horas_usadas||u.horas||0).toFixed(1)}</td>
-      <td>${chip}</td>
-      <td class="l" style="font-size:12px">${u.periodo||'—'}</td>
-      <td class="l" style="font-size:12px">${u.nota||''}</td>
-      <td class="l" style="font-size:12px">${u.aprobado_por||u.por||''}</td>
-      <td><button class="btn" style="padding:3px 9px;font-size:12px" onclick="txtEliminarUso('${(u.seq_num||u.seq||'')}',this)">✕</button></td>
-    </tr>`;
-  }).join('')
-    : '<tr><td colspan="7" style="color:#999;padding:16px">Sin usos registrados en el período.</td></tr>';
-
-  const historial = `
-  <div class="panel">
-    <div class="panel-h"><div class="panel-t">Historial de usos</div>
-      <div style="display:flex;align-items:center;gap:10px">
-        <span class="kpi-s">cada uso individual, con su trazabilidad</span>
-        <button class="btn btn-main" onclick="imprimirTxt(this)">Comprobante para el colaborador</button>
-      </div></div>
-    <div style="padding:0"><table>
-      <thead><tr><th>Fecha de uso</th><th>Horas</th><th>Estado</th><th style="text-align:left">Aplicado al período</th><th style="text-align:left">Nota</th><th style="text-align:left">Registró</th><th></th></tr></thead>
-      <tbody>${filasUsos}</tbody>
-    </table></div>
-  </div>`;
-
-  return `${alertaSobregiro}${avisoSinConfig}${kpis}${formUso}${libro}${historial}`;
+  return `${alertaSobregiro}${avisoSinConfig}${kpis}${formUso}${libro}`;
 }
 
 // ── Acciones Tema B ──
@@ -2358,14 +2318,18 @@ imprimirTxt=async function(btn){
     doc.lastAutoTable={finalY:yy-8};
     const per=c=>{const m=String(c||'').match(/(\d{4}-\d{2}-\d{2})_a_(\d{4}-\d{2}-\d{2})/);return m?fds(m[1])+' al '+fds(m[2]):String(c||'');};
     doc.setFontSize(9.5);doc.setTextColor(11,31,58);doc.text('Movimientos por ciclo',36,doc.lastAutoTable.finalY+18);
-    doc.autoTable({startY:doc.lastAutoTable.finalY+24,theme:'grid',head:[['Período','T.C. generado','T.C. tomado','T.C. planificado','T.C. acumulado','Observaciones']],
-      body:(T.movimientos||[]).map(m=>[m.tipo==='APERTURA'?'Saldo anterior':(m.periodo||per(m.ciclo)),m.generado_hhmm||'—',m.tomado_hhmm||'—',m.planificado_hhmm||'—',{content:m.acumulado_hhmm||'—',styles:{fontStyle:'bold'}},[m.ajustado?'Ajustado':'',m.origen&&m.origen!=='BIO'?m.origen:''].filter(Boolean).join(' · ')]),styles:est,headStyles:hs,margin:mg});
+    const V=txtVig(T),estTxt=q=>q.est==='vencido'?'Vencido '+fds(q.vence):q.est==='prorroga'?'En prórroga hasta '+fds(q.vence):'Vigente hasta '+fds(q.fin)+(q.q4?' (prorrogable a '+fds(q.vence)+')':'');
+    doc.autoTable({startY:doc.lastAutoTable.finalY+24,theme:'grid',head:[['Período','T.C. generado','Usado','Queda','Vigencia (Art. 100)','Observaciones']],
+      body:V.per.map(q=>{const m=q.m;return [m.tipo==='APERTURA'?'Saldo anterior':(m.periodo||per(m.ciclo)),m.tipo==='APERTURA'?legHH(q.h):(m.generado_hhmm||'—'),q.tom+q.plan>1e-9?legHH(q.tom+q.plan):'—',{content:legHH(q.resto),styles:{fontStyle:'bold'}},estTxt(q),[m.ajustado?'Ajustado':'',m.origen&&m.origen!=='BIO'?m.origen:''].filter(Boolean).join(' · ')];}),
+      styles:est,headStyles:hs,margin:mg,didParseCell:c=>{if(c.section==='body'&&V.per[c.row.index]&&V.per[c.row.index].est==='vencido')c.cell.styles.textColor=[150,150,150];}});
     if(A&&A.bloques&&A.bloques.length){doc.text('Artículo 18 · Permisos (8 horas cada 4 meses)',36,doc.lastAutoTable.finalY+18);
       doc.autoTable({startY:doc.lastAutoTable.finalY+24,theme:'grid',head:[['Cuatrimestre','Horas usadas','Horas restantes']],body:A.bloques.map(b=>[b.etiqueta,String(b.horas_usadas!=null?b.horas_usadas:(8-(b.horas_restantes||0))),String(b.horas_restantes)]),styles:est,headStyles:hs,margin:mg});}
     if((T.usos_detalle||[]).length){doc.text('Detalle de usos registrados',36,doc.lastAutoTable.finalY+18);
       doc.autoTable({startY:doc.lastAutoTable.finalY+24,theme:'grid',head:[['Fecha de uso','Horas','Estado','Aplicado al período','Nota','Registró']],
         body:T.usos_detalle.map(u=>[fds(u.fecha_uso),Number(u.horas_usadas||0).toFixed(1),u.estado==='PLANIFICADO'?'Planificado':'Tomado',u.periodo||'',u.nota||'',u.aprobado_por||'']),styles:Object.assign({},est,{fontSize:7.8}),headStyles:hs,margin:mg});}
-    doc.autoTable({startY:doc.lastAutoTable.finalY+12,theme:'grid',head:[['SALDO DISPONIBLE','GENERADO','TOMADO','HORAS EXTRA PAGADAS']],body:[[T.saldo_actual_hhmm||'—',T.total_generado_hhmm||'—',T.total_tomado_hhmm||'—',T.he_pagadas_hhmm||'—']],styles:Object.assign({},est,{fontSize:9,fontStyle:'bold'}),headStyles:hs,margin:mg});
+    doc.setFontSize(7.5);doc.setTextColor(90,90,90);doc.text('Art. 100 RIP 2026: el T.C. se usa en el mismo año fiscal en que se generó; lo del último trimestre puede usarse hasta el 31 de marzo siguiente con autorización del superior.',36,doc.lastAutoTable.finalY+10,{maxWidth:540});
+    doc.lastAutoTable.finalY+=14;
+    doc.autoTable({startY:doc.lastAutoTable.finalY+12,theme:'grid',head:[['SALDO VIGENTE','VENCIDO (ART. 100)','GENERADO','USADO','HORAS EXTRA PAGADAS']],body:[[legHH(V.saldo),legHH(V.vencido),legHH(V.gen),legHH(V.tomado+V.plan),T.he_pagadas_hhmm||'—']],styles:Object.assign({},est,{fontSize:9,fontStyle:'bold'}),headStyles:hs,margin:mg});
     pdfPie(doc);previa(doc,'TXT_'+clave(EMP_ACTUAL)+'_'+sello().slice(0,10)+'.pdf');
   });
 };
@@ -2373,9 +2337,9 @@ imprimirTxtExcel=async function(btn){
   if(!EMP_ACTUAL) return; const P=await persona(EMP_ACTUAL); const T=P&&P.txt&&P.txt.ok?P.txt:window.__txtData;
   if(!T){ toast('El registro de tiempo compensatorio de esta persona aún no está publicado.'); return; }
   await conBoton(btn,()=>excel('TXT_'+clave(EMP_ACTUAL),'Registro de tiempo compensatorio · '+titulo(EMP_ACTUAL),[],
-    [{h:'Tipo',w:12},{h:'Período',w:26},{h:'Generado',w:11},{h:'Tomado',w:11},{h:'Planificado',w:11},{h:'Acumulado',w:11},{h:'Origen',w:10}],
-    (T.movimientos||[]).map(m=>[m.tipo,m.periodo||m.ciclo||'',m.generado_hhmm||'',m.tomado_hhmm||'',m.planificado_hhmm||'',m.acumulado_hhmm||'',m.origen||'']),
-    {pie:[['Saldo disponible',T.saldo_actual_hhmm||''],['Generado',T.total_generado_hhmm||''],['Tomado',T.total_tomado_hhmm||''],['Horas extra pagadas',T.he_pagadas_hhmm||'']]}));
+    [{h:'Tipo',w:12},{h:'Período',w:26},{h:'Generado',w:11},{h:'Tomado',w:11},{h:'Planificado',w:11},{h:'Queda',w:11},{h:'Vigencia (Art. 100)',w:34},{h:'Origen',w:10}],
+    (V=>V.per.map(q=>{const m=q.m;return {fin:q.est==='vencido',v:[m.tipo,m.periodo||m.ciclo||'Saldo anterior',m.tipo==='APERTURA'?legHH(q.h):(m.generado_hhmm||''),q.tom?legHH(q.tom):'',q.plan?legHH(q.plan):'',legHH(q.resto),q.est==='vencido'?'Vencido '+fds(q.vence):q.est==='prorroga'?'En prórroga hasta '+fds(q.vence):'Vigente hasta '+fds(q.fin)+(q.q4?' (prorrogable a '+fds(q.vence)+')':''),m.origen||'']};}))(txtVig(T)),
+    {pie:(V=>[['Saldo vigente',legHH(V.saldo)],['Vencido (Art. 100)',legHH(V.vencido)],['Generado',legHH(V.gen)],['Usado',legHH(V.tomado+V.plan)],['Horas extra pagadas',T.he_pagadas_hhmm||'']])(txtVig(T))}));
 };
 function exportarIncidenciasExcel(){
   const d=window.__incData; if(!d||!d.incidencias||!d.incidencias.length){ toast('No hay incidencias para exportar.'); return; }
@@ -2427,8 +2391,8 @@ function legRefrescar(emp){
     const a=m[1];
     if(LEG_OPT.indexOf(a)>=0&&R.S){
       const p=legParams(url);
-      if(a==='txt_uso_registrar'&&!p.forzar){const P=R.pers[norm(p.employee||'')],sd=P&&P.txt&&P.txt.saldo_actual_hhmm!=null?legH(P.txt.saldo_actual_hhmm):null;
-        if(sd!=null&&(+p.horas||0)>sd+1e-9)return legResp({ok:false,sobregiro:true,error:'Excede el saldo disponible ('+P.txt.saldo_actual_hhmm+' h).'});}
+      if(a==='txt_uso_registrar'&&!p.forzar){const P=R.pers[norm(p.employee||'')],sd=P&&P.txt&&P.txt.movimientos?txtVig(P.txt,String(p.fecha_uso||'').slice(0,10)||undefined).saldo:null;   // Art. 100: solo cuenta lo vigente en la fecha del uso
+        if(sd!=null&&(+p.horas||0)>sd+1e-9)return legResp({ok:false,sobregiro:true,error:'Excede el tiempo vigente en esa fecha ('+legHH(sd)+' h). El tiempo vencido por el Art. 100 no se puede usar.'});}
       const x=legOptimista(a,p);
       encolar(a,p,legEtiqueta(a,p));
       return legResp(Object.assign({ok:true,optimista:true,aplicado:[]},x));
