@@ -224,18 +224,19 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 @media(max-width:900px){.lisrev{grid-template-columns:1fr}.lisfoto{position:static;max-height:none}}
 /* ── Buscador global de personas ── */
 .gbus{position:relative;flex:1;min-width:220px;max-width:520px}
-.gbus input{width:100%;border:0;border-radius:10px;padding:9px 12px 9px 34px;font:inherit;font-size:14px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235f6b78' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") 11px 50% no-repeat;color:var(--ink)}
-.gres{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 12px 32px rgba(11,31,58,.25);max-height:70vh;overflow:auto;z-index:30}
-.gres .gi{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid #edf0f4;cursor:pointer}
+.gbus input{width:100%;border:0;border-radius:10px;padding:9px 12px 9px 34px;font:inherit;font-size:14px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235f6b78' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") 11px 50% no-repeat;color:#111a26}
+.gres{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;color:#111a26;border-radius:12px;box-shadow:0 12px 32px rgba(11,31,58,.25);max-height:70vh;overflow:auto;z-index:30}
+.gres .gi{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid #edf0f4;cursor:pointer}
 .gres .gi:last-child{border-bottom:0}.gres .gi:hover,.gres .gi.on{background:#f2f6fb}
-.gres .gi .gn{flex:1;min-width:0}.gres .gi .gn b{display:block}.gres .gi .gn small{display:block;color:var(--muted);font-size:12px}
-.gres .gi .ga{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.gres .gi .ga button{border:1px solid var(--line);background:#fff;border-radius:7px;font:inherit;font-size:11.5px;padding:2px 7px;cursor:pointer;color:var(--navy)}
+.gres .gi .gn{flex:1 1 100%;min-width:0}.gres .gi .gn b{display:block;color:var(--navy);font-size:14.5px}.gres .gi .gn small{display:block;color:var(--muted);font-size:12px;line-height:1.35}
+.gres .gi .ga{display:flex;gap:4px;flex-wrap:wrap;flex:1 1 100%}.gres .gi .ga button{border:1px solid var(--line);background:#fff;border-radius:7px;font:inherit;font-size:11.5px;padding:2px 7px;cursor:pointer;color:var(--navy)}
 .gres .gi .ga button:hover{background:var(--navy);color:#fff}
 .gres .gh{padding:8px 14px;font-size:12px;color:var(--muted);background:#f7f9fc;border-bottom:1px solid #edf0f4}
 .gres mark{background:#fff1b8;color:inherit;border-radius:2px}
 /* ── Celular ── */
 @media(max-width:640px){
-  .gbus{order:5;flex-basis:100%;max-width:none}
+  header:has(.gbus:not([hidden])){flex-wrap:wrap}
+  .gbus{order:5;flex-basis:100%;max-width:none}.gbus input{font-size:16px}
   header{padding:8px 12px;gap:8px;flex-wrap:nowrap}
   .logo{width:32px;height:32px}
   .ttl{min-width:0;flex:1}.ttl h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ttl h1 .dl,.ttl small,#bSalir{display:none}.ttl h1 .cort,.dd .solomovil{display:inline}.dd button.solomovil{display:block}
@@ -282,7 +283,7 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 <header>
   <img class="logo" src="../icons/icon-192.png" alt="">
   <div class="ttl"><h1><span class="dl">Recursos Humanos · Dirección Nacional de Logística</span><span class="cort">RH · DINALOG</span></h1><small>CEDIS Panamá · biométrico y beneficios</small></div>
-  <div class="gbus" id="gbus" hidden><input id="gq" type="search" placeholder="Buscar persona en todos los departamentos (nombre, cédula o N°)" autocomplete="off" aria-label="Buscar persona"><div class="gres" id="gres" hidden></div></div>
+  <div class="gbus" id="gbus" hidden><input id="gq" type="search" placeholder="Buscar persona: nombre, cédula o N° de funcionario" autocomplete="off" aria-label="Buscar persona"><div class="gres" id="gres" hidden></div></div>
   <div class="who">
     <button class="sync" id="sync" type="button"><i class="dot" id="dot"></i><span id="syncTxt">Todo guardado</span></button>
     <div class="chip" id="chip"></div>
@@ -796,7 +797,7 @@ function vFicha(){
   else if(R.ft==='via')cuerpo=fViaticos(p);
   else{cuerpo='<div id="legSlot"></div>';const e=p.jn||p.n,f=R.ft;Promise.resolve().then(()=>legMontar(e,f));}
   return '<div class="card"><div class="fhead"><div><button class="btn ghost sm" type="button" id="volver">← Volver</button></div>'+
-    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>'+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small><button class="btn pri sm" type="button" id="bTEfic">Planilla T.E.</button>'+(!soloLectura()&&!p.baja&&!apruebaP()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+'</div></div>'+
+    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><select id="fCyc" title="Ver a esta persona en otro período" style="font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:8px">'+(R.idx.ciclos||[]).map(c=>'<option value="'+c.from+'"'+(c.from===R.ciclo?' selected':'')+'>'+fds(c.from)+' al '+fds(c.to)+(c.from===trabajo()?' · vigente':'')+'</option>').join('')+'</select><button class="btn pri sm" type="button" id="bTEfic">Planilla T.E.</button>'+(!soloLectura()&&!p.baja&&!apruebaP()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+'</div></div>'+
     (R.open['baja_'+clave(p.n)]?'<div style="padding:10px 14px;border-bottom:1px solid var(--line)">'+solForm('baja_'+clave(p.n),R.dep,{nombre:p.n},'BAJA')+'</div>':'')+
     '<div class="ft">'+ft.map(t=>'<button type="button" data-ft="'+t[0]+'" class="'+(R.ft===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+cuerpo+'</div>';
 }
@@ -1361,6 +1362,9 @@ function gAbrir(i,ft){const x=(R.gres||[])[i];if(!x)return;
   R.dep=x.dep;R.fic=x.n;R.ft=ft||'asi';R.tab='per';$('gres').hidden=true;$('gq').value='';$('gq').blur();render();window.scrollTo(0,0);
 }
 document.addEventListener('input',e=>{if(e.target.id==='gq')gBuscar();});
+// Desde la ficha: cambiar de período sin salir de la persona
+document.addEventListener('change',e=>{if(e.target.id!=='fCyc')return;const v=e.target.value;$('main').insertAdjacentHTML('afterbegin','<div class="empty"><span class="spin"></span> Leyendo el período…</div>');
+  cargarCiclo(v).then(()=>{if(!tabs().some(t=>t[0]==='per'))R.tab=tabs()[0][0];render();if(cicloSes()!==R.sesCiclo)refrescarSesion();}).catch(()=>{toast('No se pudo leer ese período.');render();});});
 document.addEventListener('keydown',e=>{
   if(e.key==='/'&&!$('gbus').hidden&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('gq').focus();return;}
   if(e.target.id!=='gq')return;const n=(R.gres||[]).length;
