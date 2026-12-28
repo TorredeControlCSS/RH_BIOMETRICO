@@ -305,7 +305,7 @@ const ssSet=(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setI
 function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms||2600);}
 function gasUrl(action,p){const q=new URLSearchParams(Object.assign({action,token:TOKEN},p||{}));q.set('_',Date.now());return GAS+'?'+q.toString();}
 async function gas(action,p,ms){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||60000);
-  try{const r=await fetch(gasUrl(action,p),{signal:ctl.signal});return await r.json();}finally{clearTimeout(t);}}
+  try{const r=await fetch(gasUrl(action,p),{signal:ctl.signal,__cola:1});return await r.json();}finally{clearTimeout(t);}}   // __cola: el envío de la cola no se intercepta
 async function jget(ruta){const r=await fetch(BASE+ruta+(ruta.indexOf('?')<0?'?':'&')+'v='+Date.now(),{cache:'no-cache'});if(!r.ok)throw new Error('No se pudo leer '+ruta);return r.json();}
 
 /* ── Estado de la aplicación ── */
@@ -324,6 +324,7 @@ function encolar(action,params,label,local){
   cola.push(it);colaGuardar();vaciar();return it;
 }
 let vaciando=false;
+const esLeg=a=>(window.LEG_OPT_L||[]).indexOf(a)>=0;   // escrituras de las secciones heredadas (ver segundo script)
 async function vaciar(){
   if(vaciando||!R.pin||!R.S)return;
   vaciando=true;
@@ -334,16 +335,23 @@ async function vaciar(){
       if(!it)break;
       let j=null,red=false;
       try{j=await gas(it.action,Object.assign({pin:R.pin},it.params),45000);}catch(e){red=true;}
+      if(red&&esLeg(it.action)){   // sin respuesta: puede haber quedado registrado; no se repite a ciegas
+        it.st='err';it.err='Sin respuesta del servidor: revise el registro antes de repetirlo.';colaGuardar();
+        delete R.pers[norm(it.params.employee||'')];persona(it.params.employee).then(()=>legRefrescar(it.params.employee));render();continue;
+      }
       if(red||!j||j.reintentar){
         it.tries++;it.next=Date.now()+[2,5,15,30,60,120][Math.min(it.tries-1,5)]*1000;colaGuardar();
         setTimeout(vaciar,Math.max(1000,it.next-Date.now()+50));break;
       }
       if(j.ok===false){
         it.st='err';it.err=j.error||'El servidor no aceptó el cambio.';colaGuardar();
-        toast('No se guardó: '+it.err,6000);render();refrescarSesion();continue;
+        toast('No se guardó: '+it.err,6000);
+        if(esLeg(it.action)){delete R.pers[norm(it.params.employee||'')];persona(it.params.employee).then(()=>legRefrescar(it.params.employee));}
+        render();refrescarSesion();continue;
       }
       cola=cola.filter(x=>x!==it);colaGuardar();
       aplicarRespuesta(j);
+      if(esLeg(it.action))legRefrescar(it.params.employee);
       render();
     }
   }finally{vaciando=false;pintarSync();}
@@ -1154,7 +1162,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 var EMP_ACTUAL='', ULTIMA=null;
 window.ADMIN={activo:false,pin:''};
 function adminPin(){ if(R.pin){ window.ADMIN={activo:true,pin:R.pin}; return R.pin; } alert('Entre con su PIN para registrar o ajustar.'); return null; }
-function avisarPublicar(){ toast('Registro guardado.'); }
+function avisarPublicar(){ toast('Listo · se envía en segundo plano'); }
 function limpiarDetalle(t){ return String(t||'').replace(/\w{3}\s+\w{3}\s+\d{1,2}\s+\d{4}\s+(\d{1,2}:\d{2}):\d{2}[^·]*/g,'$1'); }
 const fFecha = ymd => { const p=String(ymd||'').split('-'); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:ymd; };
 async function generarDocumento(){ toast('Use los botones de PDF o Excel de esta sección.'); }
@@ -2072,7 +2080,8 @@ async function registrarUsoVac(btn){
       `&nota=${encodeURIComponent(nota)}&pin=${encodeURIComponent(pin)}`+
       `${idRes?'&id_res='+encodeURIComponent(idRes):''}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
-    if(d&&d.ok){
+    if(d&&d.ok&&d.optimista){ toast('Registrados '+d.dias+' día(s) hábiles · se envía en segundo plano'); cargarVacaciones(EMP_ACTUAL,false,true); }
+    else if(d&&d.ok){
       const det=(d.aplicado||[]).map(a=>`${a.dias} día(s) de Res. ${a.resolucion}-${a.anio}`).join(', ');
       alert(`Registrados ${d.dias} día(s).\nDescontados así: ${det}`);
       cargarVacaciones(EMP_ACTUAL,true,true); avisarPublicar();
@@ -2218,11 +2227,52 @@ function exportarIncidenciasExcel(){
 /* Al registrar, el servidor devuelve la persona ya recalculada: se guarda para que la pantalla la muestre */
 const LEG_ESCR=['art18_registrar','art18_eliminar','vac_resolucion','vac_usar','vac_resolucion_eliminar','vac_uso_eliminar','incidencia_registrar','incidencia_eliminar',
   'txt_ajuste_eliminar','txt_ajuste_guardar','empalme_guardar','txt_cap_guardar','txt_uso_registrar','txt_uso_eliminar'];
+/* Punto 10 · escrituras al instante: el cambio se ve de inmediato en pantalla y se envía
+   en segundo plano por la misma cola del panel (sin conexión queda guardado en el equipo). */
+const LEG_OPT=['txt_uso_registrar','txt_uso_eliminar','incidencia_registrar','incidencia_eliminar','vac_usar','art18_registrar'];window.LEG_OPT_L=LEG_OPT;
+const legH=s=>{const m=String(s||'').match(/(-?)(\d+):(\d{2})/);return m?(m[1]?-1:1)*((+m[2])+(+m[3])/60):0;};
+const legHH=n=>(n<0?'-':'')+H(Math.abs(n));
+function legParams(url){const q=new URL(url).searchParams,o={};q.forEach((v,k)=>{if(['action','token','_','pin'].indexOf(k)<0)o[k]=v;});return o;}
+const legResp=o=>Promise.resolve(new Response(JSON.stringify(o),{status:200,headers:{'Content-Type':'application/json'}}));
+function legDiasHab(a,b){let n=0;for(let d=new Date(a+'T12:00:00');d<=new Date(b+'T12:00:00');d.setDate(d.getDate()+1)){const w=d.getDay();if(w&&w<6)n++;}return n;}
+function legEtiqueta(a,p){const n=titulo(p.employee||'');return {txt_uso_registrar:'Tiempo compensatorio · '+n+' '+fds(p.fecha_uso)+' · '+p.horas+' h',txt_uso_eliminar:'Quitar uso de tiempo compensatorio · '+n,
+  incidencia_registrar:'Incidencia · '+n+' '+fds(p.fecha)+' · '+(p.tipo||''),incidencia_eliminar:'Deshacer incidencia · '+n+' '+fds(p.fecha),vac_usar:'Vacaciones · '+n+' '+fds(p.desde)+' a '+fds(p.hasta),art18_registrar:'Permiso Art. 18 · '+n+' '+fds(p.fecha)+' · '+p.horas+' h'}[a]||a;}
+function legOptimista(a,p){
+  const P=R.pers[norm(p.employee||'')];if(!P)return {};const hoy=sello().slice(0,10),yo=titulo(R.S.nombre);
+  if(a==='txt_uso_registrar'&&P.txt){const h=+p.horas||0;(P.txt.usos_detalle=P.txt.usos_detalle||[]).push({fecha_uso:p.fecha_uso,horas_usadas:h,estado:p.fecha_uso>hoy?'PLANIFICADO':'TOMADO',nota:(p.nota?p.nota+' · ':'')+'enviando…',aprobado_por:yo,_pend:1});
+    P.txt.saldo_actual_hhmm=legHH(legH(P.txt.saldo_actual_hhmm)-h);P.txt.total_tomado_hhmm=legHH(legH(P.txt.total_tomado_hhmm)+h);}
+  if(a==='txt_uso_eliminar'&&P.txt){const L=P.txt.usos_detalle||[],i=L.findIndex(u=>String(u.seq_num||u.seq||'')===String(p.seq_num));
+    if(i>=0){const h=+(L[i].horas_usadas||L[i].horas||0);L.splice(i,1);P.txt.saldo_actual_hhmm=legHH(legH(P.txt.saldo_actual_hhmm)+h);P.txt.total_tomado_hhmm=legHH(legH(P.txt.total_tomado_hhmm)-h);}}
+  if(a==='incidencia_registrar'&&P.incidencias){const I=P.incidencias;(I.incidencias=I.incidencias||[]).unshift({fecha:p.fecha,tipo:p.tipo,detalle:(p.nota?p.nota+' · ':'')+'enviando…',origen:'Registro RH · '+yo});
+    I.incidencias.sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha)));I.total=(I.total||0)+1;}
+  if(a==='incidencia_eliminar'&&P.incidencias){const L=P.incidencias.incidencias||[],i=L.findIndex(x=>x.fecha===p.fecha&&!/biom/i.test(x.origen||''));if(i>=0){L.splice(i,1);P.incidencias.total=Math.max(0,(P.incidencias.total||1)-1);}}
+  if(a==='vac_usar'&&P.vacaciones){const n=legDiasHab(p.desde,p.hasta),V=P.vacaciones;(V.periodos=V.periodos||[]).push({desde:p.desde,hasta:p.hasta,dias:n,notas:(p.nota?p.nota+' · ':'')+'enviando…'});
+    V.total_disponibles=(+V.total_disponibles||0)-n;V.total_tomados=(+V.total_tomados||0)+n;return {dias:n};}
+  if(a==='art18_registrar'&&P.art18){const h=+p.horas||0,b=(P.art18.bloques||[]).find(x=>p.fecha>=x.desde&&p.fecha<=x.hasta);
+    if(b){(b.permisos=b.permisos||[]).push({fecha:p.fecha,horas:h,nota:(p.nota?p.nota+' · ':'')+'enviando…',autorizado_por:yo});b.horas_usadas=(+b.horas_usadas||0)+h;b.horas_restantes=(+b.horas_restantes||0)-h;b.excedido=b.horas_restantes<0;}}
+  return {};
+}
+/* Vuelve a pintar la sección heredada que esté abierta (tras el cambio local o la respuesta del servidor) */
+function legRefrescar(emp){
+  if(!LEG.emp||norm(LEG.emp)!==norm(emp||''))return;
+  if(LEG.cargados.txt){cargarTxt(LEG.emp,false,true);cargarArt18(LEG.emp);}
+  if(LEG.cargados.vac)cargarVacaciones(LEG.emp,false,true);
+  if(LEG.cargados.inc)cargarIncidencias(LEG.emp,null,null,false,true);
+}
 (function(){
   const f0=window.fetch.bind(window);
   window.fetch=function(u,o){
     const url=String(u&&u.url||u||''); const m=url.match(/[?&]action=([a-zA-Z0-9_]+)/);
-    if(url.indexOf(GAS)!==0||!m||LEG_ESCR.indexOf(m[1])<0) return f0(u,o);
+    if(url.indexOf(GAS)!==0||!m||LEG_ESCR.indexOf(m[1])<0||(o&&o.__cola)) return f0(u,o);
+    const a=m[1];
+    if(LEG_OPT.indexOf(a)>=0&&R.S){
+      const p=legParams(url);
+      if(a==='txt_uso_registrar'&&!p.forzar){const P=R.pers[norm(p.employee||'')],sd=P&&P.txt&&P.txt.saldo_actual_hhmm!=null?legH(P.txt.saldo_actual_hhmm):null;
+        if(sd!=null&&(+p.horas||0)>sd+1e-9)return legResp({ok:false,sobregiro:true,error:'Excede el saldo disponible ('+P.txt.saldo_actual_hhmm+' h).'});}
+      const x=legOptimista(a,p);
+      encolar(a,p,legEtiqueta(a,p));
+      return legResp(Object.assign({ok:true,optimista:true,aplicado:[]},x));
+    }
     return f0(u,o).then(async res=>{ try{ const j=await res.clone().json(); if(j&&j.persona&&j.persona.nombre) R.pers[norm(j.persona.nombre)]=j.persona; }catch(_){} return res; });
   };
 })();
