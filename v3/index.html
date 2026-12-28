@@ -175,6 +175,7 @@ tr.click:hover{background:#e3edf9}
 #leg th,#leg td{text-align:center}#leg td.l,#leg th.l{text-align:left}#leg td.num{font-family:var(--mono)}
 #leg tr.apertura td{background:#f7f9fc;font-style:italic;color:var(--muted)}
 #leg .msg{padding:22px;text-align:center;color:var(--muted)}#leg .msg.err{color:var(--bad)}
+#res-txt table td,#res-txt table th{padding:6px 10px}#res-txt td.l:first-child{white-space:nowrap}
 #leg .aviso{background:var(--blue-soft);border:0;border-radius:10px;padding:10px 14px;font-size:13px;color:var(--navy);margin:12px 14px}
 #leg .lote-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #edf0f4}
 #leg .lote-n{font-weight:600}#leg .lote-d{font-size:12px;color:var(--muted)}#leg .lote-t{font-family:var(--mono);font-weight:700;color:var(--navy)}
@@ -612,7 +613,7 @@ function vResolver(){
   // Agrupado por colaborador: la secretaria trabaja persona por persona, no línea por línea
   const G={};L.forEach(x=>{const k=x.p.n;(G[k]=G[k]||{p:x.p,it:[]}).it.push(x);});
   const grupos=Object.values(G).map(g=>{g.ab=g.it.filter(x=>x.abierto).length;g.it.sort((a,b)=>a.f.localeCompare(b.f));return g;})
-    .sort((a,b)=>(b.ab>0)-(a.ab>0)||String(a.p.num).localeCompare(String(b.p.num),'es',{numeric:true})||a.p.n.localeCompare(b.p.n,'es'));
+    .sort((a,b)=>(b.ab>0)-(a.ab>0)||String(a.p.num||'~').localeCompare(String(b.p.num||'~'),'es',{numeric:true})||a.p.n.localeCompare(b.p.n,'es'));
   const solo=grupos.length===1;
   const cuenta=g=>{const c={marca:0,aus:0,sin:0};g.it.filter(x=>x.abierto).forEach(x=>c[x.k]++);
     return (c.marca?'<span class="tag t-rev">'+c.marca+' marca'+(c.marca>1?'s':'')+' incompleta'+(c.marca>1?'s':'')+'</span>':'')+(c.aus?'<span class="tag t-bad">'+c.aus+' ausencia'+(c.aus>1?'s':'')+'</span>':'')+(c.sin?'<span class="tag t-bad">sin marcas en el ciclo</span>':'')+
@@ -1405,9 +1406,10 @@ function txtVig(d,hoyIn){
   return {per,saldo,vencido,prox,prorrogable,sobre,
     tomado:per.reduce((s,p)=>s+p.tom,0),plan:per.reduce((s,p)=>s+p.plan,0),gen:per.reduce((s,p)=>s+p.h,0)};
 }
-const txtEst=p=>p.est==='vencido'?'<span class="chip" style="background:var(--bad-bg);color:var(--bad)">Vencido '+fds(p.vence)+'</span>'
-  :p.est==='prorroga'?'<span class="chip" style="background:var(--warn-bg);color:var(--warn)" title="Trasladado al año siguiente: requiere justificación del jefe y autorización del superior">En prórroga · vence '+fds(p.vence)+'</span>'
-  :'<span class="chip" style="background:var(--good-bg);color:var(--good)">Vigente · '+fds(p.fin)+(p.q4?' (prorrogable a '+fds(p.vence)+')':'')+'</span>';
+const txtEst=p=>p.est==='vencido'?'<span class="chip" style="background:var(--bad-bg);color:var(--bad)" title="Venció el '+fds(p.vence)+'">Vencido</span>'
+  :p.est==='prorroga'?'<span class="chip" style="background:var(--warn-bg);color:var(--warn)" title="Trasladado al año siguiente: requiere justificación del jefe y autorización del superior">En prórroga · hasta '+fds(p.vence)+'</span>'
+  :p.q4?'<span class="chip" style="background:var(--good-bg);color:var(--good)" title="Último trimestre: con autorización puede usarse hasta el '+fds(p.vence)+'">Vigente · prorrogable a '+fds(p.vence)+'</span>'
+  :'<span class="chip" style="background:var(--good-bg);color:var(--good)" title="Vence el '+fds(p.fin)+'">Vigente</span>';
 
 function pintarTxt(d){
   const movs=d.movimientos||[];
@@ -1465,7 +1467,7 @@ function pintarTxt(d){
     const inS='width:50px;text-align:center;font-family:var(--mono);border:1px solid var(--blue);border-radius:5px;padding:4px 3px;background:#fffdf5';
     const tiempoCell=(editable&&esCiclo)
       ? `<span style="display:inline-flex;align-items:center;gap:3px"><input type="number" min="0" class="num" value="${parseInt(_hh,10)}" title="Horas" data-ciclo-h="${m.ciclo}" style="${inS}" onchange="txtSetTiempoHM('${m.ciclo}','h',this.value)"><span>:</span><input type="number" min="0" max="59" class="num" value="${parseInt(_mm,10)}" title="Minutos" data-ciclo-m="${m.ciclo}" style="${inS}" onchange="txtSetTiempoHM('${m.ciclo}','m',this.value)"></span>`
-      : (m.tipo==='APERTURA'?legHH(p.h):(m.generado_hhmm||'—'));
+      : legHH(p.h);
     const origenCell=(editable&&esCiclo)
       ? `<select data-ciclo-origen="${m.ciclo}" style="font-size:12px;border:1px solid var(--blue);border-radius:5px;padding:3px 5px;background:#fffdf5" onchange="txtSetOrigen('${m.ciclo}',this.value)"><option value="BIO" ${m.origen==='BIO'?'selected':''}>Biométrico</option><option value="LISTAS" ${m.origen==='LISTAS'?'selected':''}>Listas físicas</option><option value="MIXTO" ${m.origen==='MIXTO'?'selected':''}>Mixto</option></select>`
       : (m.tipo==='APERTURA'?'<span class="chip" style="background:var(--warn-bg);color:var(--warn)">Saldo anterior</span>':chipOrigen(m.origen));
@@ -1482,11 +1484,14 @@ function pintarTxt(d){
   };
   const venc=V.per.filter(p=>p.est==='vencido'),vig=V.per.filter(p=>p.est!=='vencido');
   const nCol=6+(editable?2:0);
+  // Encabezado por año fiscal: el vencimiento se lee una vez por año y no en cada fila
+  const porAnio=L=>{let fy=null;return L.map(p=>{let h='';if(p.fy!==fy){fy=p.fy;const del=L.filter(q=>q.fy===fy),q=del.reduce((s2,q2)=>s2+q2.resto,0);
+    h=`<tr class="sec"><td colspan="${nCol}">Año fiscal ${fy} · ${del[0].est==='prorroga'?'en prórroga':'vence el '+fds(fy+'-12-31')} · quedan ${legHH(q)} h</td></tr>`;}return h+fila(p);}).join('');};
   const filaVenc=venc.length?`<tr><td colspan="${nCol}" style="padding:0"><button type="button" class="btn" style="width:100%;border:0;border-radius:0;background:#f7f8fa;text-align:left;padding:8px 12px;font-size:12.5px" onclick="window.__txtModo.vencidos=!window.__txtModo.vencidos;txtRerender()">${M.vencidos||editable?'▾ Ocultar':'▸ Ver'} ${venc.length} período${venc.length>1?'s':''} vencido${venc.length>1?'s':''} · ${legHH(V.vencido)} h sin usar a tiempo</button></td></tr>`:'';
   const cuerpoLibro = movs.length ? `
       <table>
         <thead><tr><th style="text-align:left">Período</th><th>Generado</th>${editable?'<th title="Horas de este ciclo que van a pago; el resto va a T.C. Vacío = automático (40 h).">Tope pago</th>':''}<th title="Tomado (ya usado) y planificado (a futuro)">Usado</th><th>Queda</th><th style="text-align:left">Vigencia (Art. 100)</th><th style="text-align:left">Origen</th>${editable?'<th></th>':''}</tr></thead>
-        <tbody>${filaVenc}${(M.vencidos||editable)?venc.map(fila).join(''):''}${vig.map(fila).join('')||`<tr><td colspan="${nCol}" class="msg" style="padding:12px">No hay tiempo vigente.</td></tr>`}</tbody>
+        <tbody>${filaVenc}${(M.vencidos||editable)?venc.map(fila).join(''):''}${porAnio(vig)||`<tr><td colspan="${nCol}" class="msg" style="padding:12px">No hay tiempo vigente.</td></tr>`}</tbody>
         <tfoot><tr><td class="l"><b>Saldo vigente</b></td><td class="num">${legHH(V.gen)}</td>${editable?'<td></td>':''}<td class="num">${legHH(V.tomado+V.plan)}</td><td class="num"><b>${legHH(V.saldo)}</b></td><td class="l" colspan="${editable?3:2}">${V.vencido>1e-9?'Vencido: '+legHH(V.vencido)+' h':''}</td></tr></tfoot>
       </table>`
     : `<div class="msg" style="padding:14px">Este colaborador no tiene movimientos de tiempo compensatorio.</div>`;
