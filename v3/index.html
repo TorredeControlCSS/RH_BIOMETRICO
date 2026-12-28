@@ -222,6 +222,29 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 .pc{display:inline-block;border-radius:999px;padding:0 6px;font-size:11px;font-weight:700}.pc-g{background:var(--good-bg);color:var(--good)}.pc-a{background:var(--warn-bg);color:var(--warn)}.pc-r{background:var(--bad-bg);color:var(--bad)}
 .lisg select{font:inherit;font-size:13px;max-width:190px}
 @media(max-width:900px){.lisrev{grid-template-columns:1fr}.lisfoto{position:static;max-height:none}}
+/* ── Menús diferenciados (28-dic-2026): arriba = secciones del panel (barra con subrayado);
+      abajo = vista de cada colaborador (botones) ── */
+.tabs{gap:0;padding:0 16px;border-bottom:1px solid var(--line);background:#fff}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:14px 14px 11px;color:#5f6b78;background:none;font-size:15px}
+.tabs button:hover{color:var(--navy);background:#f4f7fb}
+.tabs button.on{color:var(--navy);background:none;border-bottom-color:var(--gold);font-weight:700}
+.tabs button.on .n{background:var(--gold);color:var(--navy)}
+.ft{gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);background:#f4f7fb;flex-wrap:wrap}
+.ft::before{content:"Ver:";align-self:center;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:2px}
+.ft button{border:1.5px solid #b6c3d3;border-radius:999px;padding:7px 15px;color:var(--navy);background:#fff;font-size:14px}
+.ft button:hover{border-color:var(--blue)}
+.ft button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+/* ── Artículo 18: relojes por cuatrimestre ── */
+.a18g{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:12px;padding:14px}
+.a18c{border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;background:#fff}
+.a18c.act{border:2px solid var(--blue);box-shadow:0 4px 14px rgba(28,95,170,.12)}.a18c.fut{opacity:.7}
+.a18c h4{margin:0 0 2px;font-size:14px;color:var(--navy)}.a18c .d{font-size:12px;color:var(--muted)}
+.a18c svg{display:block;margin:8px auto 4px}.a18c .q{font-size:12.5px;color:var(--muted);margin-top:4px}
+.a18c .q b{color:var(--navy)}.a18ley{display:flex;gap:16px;justify-content:center;font-size:12px;color:var(--muted);padding:0 14px 12px}
+.a18ley i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+@media(max-width:640px){.a18g{grid-template-columns:1fr}}
+/* ── Historial de la persona ── */
+.hist td.r,.hist th.r{text-align:right}.hist tr.tot td{font-weight:700;background:#f2f6fb;border-top:2px solid var(--line)}
 /* ── Buscador global de personas ── */
 .gbus{position:relative;flex:1;min-width:220px;max-width:520px}
 .gbus input{width:100%;border:0;border-radius:10px;padding:9px 12px 9px 34px;font:inherit;font-size:14px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235f6b78' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") 11px 50% no-repeat;color:#111a26}
@@ -606,7 +629,9 @@ function barra(){
   if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')</option>').join('')+'</select>';
   else sel='<span class="fixed">'+esc(titulo(R.dep))+'</span>';
   const ro=soloLectura()?'<span class="tag t-gr">Ciclo anterior · solo lectura</span>':'';
-  return '<div class="bar">'+sel+(R.tab==='per'&&!R.fic?'<input id="busca" placeholder="Buscar por nombre, cédula o N° de funcionario" value="'+esc(R.filtro)+'">':'')+ro+'</div>';
+  // Un solo buscador: quien ve varios departamentos usa el de arriba (busca en todos); la secretaria filtra su lista aquí
+  const gl=!!(R.S&&R.S.deps&&R.S.deps.length>1);
+  return '<div class="bar">'+sel+(R.tab==='per'&&!R.fic&&!gl?'<input id="busca" placeholder="Filtrar mi personal por nombre, cédula o N°" value="'+esc(R.filtro)+'">':'')+ro+'</div>';
 }
 const sinDep=()=>'<div class="card"><div class="empty">Seleccione un departamento para continuar.</div></div>';
 
@@ -790,16 +815,39 @@ function vFicha(){
   const p=gente(R.dep).find(x=>x.n===R.fic);if(!p){R.fic=null;return vPersonal();}
   const P=R.pers[norm(p.jn||p.n)];
   if(P===undefined){persona(p.jn||p.n).then(render);}
-  const ft=[['asi','Asistencia'],['he','Horas extras'],['via','Alimentación y transporte'],['txt','Tiempo compensatorio'],['vac','Vacaciones'],['inc','Incidencias']];
+  const ft=[['asi','Asistencia'],['he','Horas extras'],['via','Alimentación y transporte'],['txt','Tiempo compensatorio'],['a18','Art. 18'],['vac','Vacaciones'],['inc','Incidencias'],['hst','Historial']];
   let cuerpo='';
   if(R.ft==='asi')cuerpo=fAsistencia(p);
   else if(R.ft==='he')cuerpo=fHE(p,P);
   else if(R.ft==='via')cuerpo=fViaticos(p);
+  else if(R.ft==='hst')cuerpo=fHistorial(p,P);
   else{cuerpo='<div id="legSlot"></div>';const e=p.jn||p.n,f=R.ft;Promise.resolve().then(()=>legMontar(e,f));}
   return '<div class="card"><div class="fhead"><div><button class="btn ghost sm" type="button" id="volver">← Volver</button></div>'+
-    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><select id="fCyc" title="Ver a esta persona en otro período" style="font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:8px">'+(R.idx.ciclos||[]).map(c=>'<option value="'+c.from+'"'+(c.from===R.ciclo?' selected':'')+'>'+fds(c.from)+' al '+fds(c.to)+(c.from===trabajo()?' · vigente':'')+'</option>').join('')+'</select><button class="btn pri sm" type="button" id="bTEfic">Planilla T.E.</button>'+(!soloLectura()&&!p.baja&&!apruebaP()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+'</div></div>'+
+    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>Período: '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small>'+(!soloLectura()&&!p.baja&&!apruebaP()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+'</div></div>'+
     (R.open['baja_'+clave(p.n)]?'<div style="padding:10px 14px;border-bottom:1px solid var(--line)">'+solForm('baja_'+clave(p.n),R.dep,{nombre:p.n},'BAJA')+'</div>':'')+
     '<div class="ft">'+ft.map(t=>'<button type="button" data-ft="'+t[0]+'" class="'+(R.ft===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+cuerpo+'</div>';
+}
+/* Pestaña Historial: lo generado y pagado en cada ciclo publicado (rh_historial.json) + totales del libro de T.C. */
+async function historialIdx(){if(R.hidx)return R.hidx;try{R.hidx=await jget('rh_historial.json');}catch(_){R.hidx=false;}return R.hidx;}
+function fHistorial(p,P){
+  if(R.hidx===undefined||R.hidx===null){historialIdx().then(render);return '<div class="empty"><span class="spin"></span> Leyendo el historial…</div>';}
+  const Hp=R.hidx&&R.hidx.personas?(R.hidx.personas[p.jn||p.n]||R.hidx.personas[p.n]||Object.entries(R.hidx.personas).find(([k])=>norm(k)===norm(p.n))?.[1]||[]):[];
+  const r=rata(p),hm=x=>{const m=String(x||'').match(/(\d+):(\d{2})/);return m?(+m[1])+(+m[2])/60:0;};
+  const L=Hp.slice().reverse(),T={he:0,hp:0,tx:0,al:0,tr:0,vt:0,dm:0};
+  L.forEach(x=>{T.he+=hm(x.he);T.hp+=Math.floor(hm(x.hp)+1e-9);T.tx+=hm(x.tx);T.al+=+x.al||0;T.tr+=+x.tr||0;T.vt+=+x.vt||0;T.dm+=+x.dm||0;});
+  const X=P&&P.txt;let V=null;try{V=X&&X.movimientos?txtVig(X):null;}catch(_){}
+  let h='<div class="kpis" style="padding:12px 14px 0">'+
+    '<div class="k"><small>Horas extra pagadas</small><b>'+H(T.hp)+' h</b><span>'+(L.length?L.length+' ciclo'+(L.length>1?'s':'')+' publicados':'sin ciclos publicados')+'</span></div>'+
+    '<div class="k g"><small>Monto de horas extra</small><b>'+monto(T.hp,r)+'</b><span>a la rata actual '+rataTxt(r)+'</span></div>'+
+    '<div class="k"><small>Alimentación y transporte</small><b>'+B(T.vt)+'</b><span>alim. '+B(T.al)+' · transp. '+B(T.tr)+'</span></div>'+
+    '<div class="k b"><small>T.C. generado</small><b>'+H(T.tx)+' h</b><span>'+(V?'vigente hoy '+legHH(V.saldo)+' h'+(V.vencido>1e-9?' · vencido '+legHH(V.vencido)+' h':''):'en los ciclos publicados')+'</span></div></div>';
+  h+='<div class="acts" style="border-top:0;border-bottom:1px solid var(--line);background:none"><span class="why">Todo lo que se le calculó y pagó, ciclo por ciclo. El monto de horas extra usa la rata actual (Art. 99). Para el detalle de un ciclo, elíjalo arriba en «Ciclo».</span></div>';
+  if(!L.length)h+='<div class="empty">Todavía no hay ciclos publicados con datos de esta persona.</div>';
+  else h+='<table class="hist"><thead><tr><th>Ciclo</th><th class="r">Días marcados</th><th class="r">H. extra calculadas</th><th class="r">H. extra pagadas</th><th class="r">Monto H.E.</th><th class="r">T.C. generado</th><th class="r">Alimentación</th><th class="r">Transporte</th><th class="r">Total alim. y transp.</th></tr></thead><tbody>'+
+    L.map(x=>'<tr'+(x.c===R.ciclo?' style="background:#fffbe8"':'')+'><td>'+fds(x.c)+' al '+fds(x.h)+(x.c===R.ciclo?' <span class="tag t-rev">en pantalla</span>':'')+'</td><td class="r m">'+(x.dm||0)+'</td><td class="r m">'+esc(x.he)+'</td><td class="r m"><b>'+H(Math.floor(hm(x.hp)+1e-9))+'</b></td><td class="r m">'+monto(Math.floor(hm(x.hp)+1e-9),r)+'</td><td class="r m">'+esc(x.tx)+'</td><td class="r m">'+B(+x.al||0)+'</td><td class="r m">'+B(+x.tr||0)+'</td><td class="r m"><b>'+B(+x.vt||0)+'</b></td></tr>').join('')+
+    '<tr class="tot"><td>Total</td><td class="r m">'+T.dm+'</td><td class="r m">'+H(T.he)+'</td><td class="r m">'+H(T.hp)+'</td><td class="r m">'+monto(T.hp,r)+'</td><td class="r m">'+H(T.tx)+'</td><td class="r m">'+B(T.al)+'</td><td class="r m">'+B(T.tr)+'</td><td class="r m">'+B(T.vt)+'</td></tr></tbody></table>';
+  if(X&&X.he_pagadas_hhmm)h+='<div class="acts" style="background:none"><span class="why">Desde el inicio del registro del reloj (incluye ciclos anteriores a la publicación): horas extra pagadas '+esc(X.he_pagadas_hhmm)+' h · B/. '+Number(X.he_monto_usd||0).toFixed(2)+' · T.C. generado '+esc(X.total_generado_hhmm||'00:00')+' h.</span></div>';
+  return h;
 }
 function fAsistencia(p){
   const editable=!soloLectura()&&estadoDep()==='ABIERTO'&&nivel()!=='JEFE';
@@ -827,7 +875,7 @@ function fHE(p,P){
     '<div class="k gr"><small>Ciclo anterior</small><b>'+(pa?H(pa.he)+' h':'—')+'</b><span>'+(pa?'pagadas '+H(pa.hp)+' h':Dp?'sin datos':'leyendo…')+'</span></div></div>';
   if(!dias.length)return kp+'<div class="empty">Sin horas extra en el ciclo.</div>';
   const r=rata(p),S=seccionesHE(p);
-  return kp+'<div class="acts" style="border-top:0;border-bottom:1px solid var(--line);background:none"><button class="btn pri sm" type="button" id="pdfHE">Generar PDF</button><button class="btn ghost sm" type="button" id="xlsHEp">Generar Excel</button><span class="why">La hora extra empieza al cumplir las 8 horas: si llegó tarde, empieza más tarde.</span></div>'+
+  return kp+'<div class="acts" style="border-top:0;border-bottom:1px solid var(--line);background:none"><button class="btn pri sm" type="button" id="pdfHE">Generar PDF</button><button class="btn ghost sm" type="button" id="xlsHEp">Generar Excel</button><button class="btn ghost sm" type="button" id="bTEfic" title="Formulario oficial de sobretiempo (usa el siguiente número del correlativo)">Planilla T.E. de esta persona</button><span class="why">La hora extra empieza al cumplir las 8 horas: si llegó tarde, empieza más tarde.</span></div>'+
   '<table><thead><tr><th rowspan="2">Fecha</th><th rowspan="2">Día</th><th colspan="2" style="text-align:center">Horario extraordinario</th><th rowspan="2" class="r">Horas extra</th><th rowspan="2">Observación</th></tr><tr><th>Desde</th><th>Hasta</th></tr></thead><tbody>'+
   S.map(g=>'<tr class="sec"><td colspan="6">'+g.t+'</td></tr>'+g.d.map(a=>'<tr class="he'+(g.fs?' fs':'')+'"><td class="m">'+fds(a.fecha)+'</td><td>'+(a.dia||dia(a.fecha))+'</td><td class="m">'+heDesde(a)+'</td><td class="m">'+heHasta(a)+'</td><td class="r m"><b>'+a.horas_extra+'</b></td><td>'+tardTag(a)+'</td></tr>').join('')+
     '<tr class="sub"><td colspan="4">Subtotal · '+g.t.toLowerCase()+'</td><td class="r m">'+H(g.h)+'</td><td></td></tr>').join('')+
@@ -2018,85 +2066,50 @@ async function cargarArt18(emp){
   }
 }
 
+/* Art. 18 (RIP 2026): 8 h cada cuatro meses; la periodicidad inicia en mayo de 2026 → may–ago, sep–dic, ene–abr.
+   Tres relojes: cuatrimestre anterior, vigente y siguiente. El anillo grande es lo usado de las 8 h; el fino, el tiempo
+   que ya pasó del cuatrimestre (para ver cómo se va gastando frente al calendario). */
+function a18Cuat(fecha){const y=+fecha.slice(0,4),m=+fecha.slice(5,7),i=m>=5&&m<=8?1:m>=9?2:0,ini=['01','05','09'][i],fin=['04-30','08-31','12-31'][i];
+  const et=['ene–abr','may–ago','sep–dic'][i]+' '+y;return {id:y+'-'+i,desde:y+'-'+ini+'-01',hasta:y+'-'+fin,etiqueta:et};}
+function a18Mover(c,k){const d=new Date(c.desde+'T12:00:00');d.setMonth(d.getMonth()+4*k);return a18Cuat(d.toISOString().slice(0,10));}
+function a18Reloj(usadas,disp,pTiempo,estado){
+  const R1=52,R2=38,C1=2*Math.PI*R1,C2=2*Math.PI*R2,f=Math.max(0,Math.min(1,usadas/disp)),rest=disp-usadas;
+  const col=usadas>disp?'#b3362e':rest<=2&&estado!=='fut'?'#c98a12':'#1e7e34';
+  return '<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="'+usadas+' de '+disp+' horas usadas">'+
+    '<circle cx="70" cy="70" r="'+R1+'" fill="none" stroke="#e6ebf2" stroke-width="12"/>'+
+    (f>0?'<circle cx="70" cy="70" r="'+R1+'" fill="none" stroke="'+col+'" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+(C1*f).toFixed(1)+' '+C1.toFixed(1)+'" transform="rotate(-90 70 70)"/>':'')+
+    '<circle cx="70" cy="70" r="'+R2+'" fill="none" stroke="#eef1f6" stroke-width="5"/>'+
+    '<circle cx="70" cy="70" r="'+R2+'" fill="none" stroke="#0b1f3a" stroke-opacity=".55" stroke-width="5" stroke-dasharray="'+(C2*pTiempo).toFixed(1)+' '+C2.toFixed(1)+'" transform="rotate(-90 70 70)"/>'+
+    '<text x="70" y="68" text-anchor="middle" font-size="26" font-weight="700" fill="'+(usadas>disp?'#b3362e':'#0b1f3a')+'" font-family="inherit">'+(rest<0?'−'+(-rest):rest)+' h</text>'+
+    '<text x="70" y="88" text-anchor="middle" font-size="11.5" fill="#5f6b78" font-family="inherit">'+(rest<0?'excedido':estado==='pas'?'sin usar':'disponibles')+'</text></svg>';}
 function pintarArt18(d){
-  const hoy=new Date().toISOString().slice(0,10);
-  const bloques=(d.bloques||[]).map(b=>{
-    const permisos=(b.permisos||[]).map(x=>`
-      <div class="lote-item">
-        <div>
-          <div class="lote-n">${x.horas} h · ${fFecha(x.fecha)}</div>
-          <div class="lote-d">${x.autorizado_por?'Autorizó: '+x.autorizado_por:''}${x.nota?' · '+x.nota:''}</div>
-        </div>
-        <button class="btn btn-2" style="padding:5px 12px;font-size:12px"
-          onclick="eliminarArt18('${x.id}')">Eliminar</button>
-      </div>`).join('') ||
-      '<div class="msg" style="padding:14px">Sin permisos registrados en este cuatrimestre.</div>';
-
-    const color = b.excedido ? 'var(--bad)' : (b.horas_restantes===0 ? 'var(--warn)' : 'var(--ok)');
-    return `
-    <div class="panel">
-      <div class="panel-h">
-        <div>
-          <div class="panel-t">${b.etiqueta}${b.es_actual?' · vigente':''}</div>
-          <div class="kpi-s">${fFecha(b.desde)} a ${fFecha(b.hasta)}</div>
-        </div>
-        <div style="text-align:right">
-          <div style="font-family:var(--mono);font-size:20px;font-weight:700;color:${color}">
-            ${b.horas_restantes} h</div>
-          <div class="kpi-s">de ${b.horas_disponibles} h disponibles</div>
-        </div>
-      </div>
-      <div>${permisos}</div>
-      ${b.excedido?'<div class="aviso" style="background:var(--bad-bg);border-color:#fca5a5;color:var(--bad);margin:12px">Se excedió el límite de 8 horas de este cuatrimestre.</div>':''}
-    </div>`;
-  }).join('');
-
+  const hoy=new Date().toISOString().slice(0,10),disp=+d.horas_por_cuatrimestre||8,B=d.bloques||[];
+  const act=a18Cuat(hoy),cs=[a18Mover(act,-1),act,a18Mover(act,1)].filter(c=>c.hasta>='2026-05-01');
+  const dia=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+  const relojes=cs.map(c=>{const b=B.find(x=>x.desde===c.desde)||{horas_usadas:0,permisos:[]},us=+b.horas_usadas||0;
+    const est=c.hasta<hoy?'pas':c.desde>hoy?'fut':'act',tot=dia(c.desde,c.hasta)+1,pas=est==='pas'?1:est==='fut'?0:Math.min(1,(dia(c.desde,hoy)+1)/tot);
+    const q=est==='act'?'quedan <b>'+(dia(hoy,c.hasta))+' días</b> · cierra el '+fFecha(c.hasta):est==='pas'?'cerrado el '+fFecha(c.hasta)+(us<disp?' · '+(disp-us)+' h no se usaron':''):'empieza el '+fFecha(c.desde);
+    return '<div class="a18c '+est+'"><h4>'+c.etiqueta+(est==='act'?' · vigente':'')+'</h4><div class="d">'+fFecha(c.desde)+' a '+fFecha(c.hasta)+'</div>'+a18Reloj(us,disp,pas,est)+
+      '<div class="q">'+us+' h usadas de '+disp+' h · '+(b.permisos||[]).length+' permiso'+((b.permisos||[]).length===1?'':'s')+'</div><div class="q">'+q+'</div></div>';}).join('');
+  const lista=B.slice().sort((x,y)=>y.desde.localeCompare(x.desde)).map(b=>{const P=(b.permisos||[]);
+    return '<div class="panel"><div class="panel-h"><div><div class="panel-t">'+b.etiqueta+(b.es_actual?' · vigente':'')+'</div><div class="kpi-s">'+fFecha(b.desde)+' a '+fFecha(b.hasta)+'</div></div><div class="kpi-s"><b>'+b.horas_usadas+' h</b> usadas · '+b.horas_restantes+' h restantes</div></div>'+
+      (P.length?P.map(x=>`<div class="lote-item"><div><div class="lote-n">${x.horas} h · ${fFecha(x.fecha)}</div><div class="lote-d">${x.autorizado_por?'Autorizó: '+x.autorizado_por:''}${x.nota?' · '+x.nota:''}</div></div><button class="btn btn-2" style="padding:5px 12px;font-size:12px" onclick="eliminarArt18('${x.id}')">Eliminar</button></div>`).join(''):'<div class="msg" style="padding:12px">Sin permisos en este cuatrimestre.</div>')+
+      (b.excedido?'<div class="aviso" style="background:var(--bad-bg);border-color:#fca5a5;color:var(--bad);margin:12px">Se excedió el límite de '+disp+' horas de este cuatrimestre.</div>':'')+'</div>';}).join('');
   return `
   <div class="panel">
-    <div class="panel-h">
-      <div><div class="panel-t">Artículo 18 · Permisos anuales</div>
-        <div class="kpi-s">Hasta 8 horas cada 4 meses · 3 permisos al año</div></div>
+    <div class="panel-h"><div><div class="panel-t">Artículo 18 · Permisos anuales</div><div class="kpi-s">Hasta ${disp} horas cada cuatro meses · 3 permisos al año · aparte del tiempo compensatorio</div></div></div>
+    <div class="a18g">${relojes}</div>
+    <div class="a18ley"><span><i style="background:#1e7e34"></i>horas usadas del cuatrimestre</span><span><i style="background:#0b1f3a;opacity:.55"></i>tiempo transcurrido del cuatrimestre</span></div>
+    <div class="row" style="align-items:flex-end;gap:12px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line)">
+      <div class="fld" style="flex:0 0 auto"><label for="a18-fecha">Registrar permiso · fecha</label><input type="date" id="a18-fecha" value="${hoy}"></div>
+      <div class="fld" style="flex:0 0 auto"><label for="a18-horas">Horas</label><input type="number" id="a18-horas" min="0.5" max="8" step="0.5" value="8" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13.5px;width:90px"></div>
+      <div class="fld" style="flex:1 1 200px"><label for="a18-nota">Observación</label><input type="text" id="a18-nota" placeholder="Opcional" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13.5px;width:100%"></div>
+      <button class="btn btn-main" onclick="registrarArt18(this)">Registrar permiso</button>
     </div>
-    <div class="panel-b">
-      <div class="aviso">
-        Este es un bolsón aparte del tiempo compensatorio: son permisos que autoriza
-        el jefe inmediato, no horas generadas.
-        <div style="margin-top:8px;padding-top:8px;border-top:1px solid #bfd4ee;font-size:11.5px">
-          <strong>Artículo 18 · Permisos anuales (RIP 2026):</strong>
-          «Los jefes inmediatos podrán conceder permisos hasta por ocho (8) horas,
-          cada cuatro (4) meses al año, a sus subalternos.»
-          El reglamento añade: «En lo sucesivo serán 3 permisos en el año» y
-          «por la aplicación de la ley en el tiempo, la periodicidad de los 4 meses
-          inicia en mayo de 2026».
-          <br><span style="color:var(--muted)">
-          Sobre esa base, el sistema cuenta los cuatrimestres así: mayo–agosto,
-          septiembre–diciembre y enero–abril. El reglamento fija el inicio en mayo
-          pero no enumera los bloques; si la aplicación institucional difiere,
-          debe ajustarse.</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="fld">
-          <label for="a18-fecha">Fecha del permiso</label>
-          <input type="date" id="a18-fecha" value="${hoy}">
-        </div>
-        <div class="fld">
-          <label for="a18-horas">Horas</label>
-          <input type="number" id="a18-horas" min="0.5" max="8" step="0.5" value="8"
-                 style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;
-                        font-family:inherit;font-size:13.5px;width:110px">
-        </div>
-        <div class="fld grow">
-          <label for="a18-nota">Observación</label>
-          <input type="text" id="a18-nota" placeholder="Opcional"
-                 style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;
-                        font-family:inherit;font-size:13.5px;width:100%">
-        </div>
-        <button class="btn btn-main" onclick="registrarArt18(this)">Registrar permiso</button>
-      </div>
-    </div>
+    <details style="padding:0 14px 12px;font-size:12.5px;color:var(--muted)"><summary style="cursor:pointer">Qué dice el Artículo 18 (RIP 2026)</summary>
+      <div style="padding-top:6px;line-height:1.45">«Los jefes inmediatos podrán conceder permisos hasta por ocho (8) horas, cada cuatro (4) meses al año, a sus subalternos.» El reglamento añade: «En lo sucesivo serán 3 permisos en el año» y «la periodicidad de los 4 meses inicia en mayo de 2026». Por eso el sistema cuenta mayo–agosto, septiembre–diciembre y enero–abril.</div></details>
   </div>
-  ${bloques}`;
+  ${lista}`;
 }
 
 async function registrarArt18(btn){
@@ -2644,7 +2657,8 @@ function legOptimista(a,p){
 /* Vuelve a pintar la sección heredada que esté abierta (tras el cambio local o la respuesta del servidor) */
 function legRefrescar(emp){
   if(!LEG.emp||norm(LEG.emp)!==norm(emp||''))return;
-  if(LEG.cargados.txt){cargarTxt(LEG.emp,false,true);cargarArt18(LEG.emp);}
+  if(LEG.cargados.txt)cargarTxt(LEG.emp,false,true);
+  if(LEG.cargados.a18)cargarArt18(LEG.emp);
   if(LEG.cargados.vac)cargarVacaciones(LEG.emp,false,true);
   if(LEG.cargados.inc)cargarIncidencias(LEG.emp,null,null,false,true);
 }
@@ -2675,12 +2689,13 @@ function legGuardar(){ if(LEG.parentNode!==LEG_HOLD) LEG_HOLD.appendChild(LEG); 
 function legReiniciar(){ LEG.emp=''; LEG.cargados={}; ['res-txt','res-art18','res-vac','res-inc'].forEach(id=>document.getElementById(id).innerHTML=''); }
 function legMontar(emp,ft){
   const s=document.getElementById('legSlot'); if(!s) return; s.replaceWith(LEG);
-  document.getElementById('res-txt').hidden=document.getElementById('res-art18').hidden=ft!=='txt';
+  document.getElementById('res-txt').hidden=ft!=='txt';document.getElementById('res-art18').hidden=ft!=='a18';
   document.getElementById('res-vac').hidden=ft!=='vac'; document.getElementById('res-inc').hidden=ft!=='inc';
   EMP_ACTUAL=emp; ULTIMA={modo:'uno',valor:emp,desde:R.D.ciclo.from,hasta:R.D.ciclo.to}; window.ADMIN={activo:!!R.pin,pin:R.pin};
   document.getElementById('f-desde').value=R.D.ciclo.from; document.getElementById('f-hasta').value=R.D.ciclo.to;
   if(LEG.emp!==emp){ legReiniciar(); LEG.emp=emp; window.__txtModo={activo:false,habilitado:false}; window.__txtAjustes={}; }
-  if(ft==='txt'&&!LEG.cargados.txt){ LEG.cargados.txt=1; cargarTxt(emp); cargarArt18(emp); }
+  if(ft==='txt'&&!LEG.cargados.txt){ LEG.cargados.txt=1; cargarTxt(emp); }
+  if(ft==='a18'&&!LEG.cargados.a18){ LEG.cargados.a18=1; cargarArt18(emp); }
   if(ft==='vac'&&!LEG.cargados.vac){ LEG.cargados.vac=1; cargarVacaciones(emp); }
   if(ft==='inc'&&!LEG.cargados.inc){ LEG.cargados.inc=1; cargarIncidencias(emp,R.D.ciclo.from,R.D.ciclo.to); }
 }
