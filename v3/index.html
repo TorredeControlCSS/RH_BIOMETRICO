@@ -243,8 +243,16 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 .a18c .q b{color:var(--navy)}.a18ley{display:flex;gap:16px;justify-content:center;font-size:12px;color:var(--muted);padding:0 14px 12px}
 .a18ley i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 @media(max-width:640px){.a18g{grid-template-columns:1fr}}
+/* ── Vacaciones: un reloj por resolución ── */
+.vacg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;padding:14px}
+.vacg .a18c.tot{background:#f4f7fb}.vacg .a18c.ago{opacity:.62}
+.vacg .tagv{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700}
+/* ── Incidencias por ciclo ── */
+.incc{border-top:1px solid var(--line)}.incc>summary{cursor:pointer;list-style:none;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#f7f9fc;font-size:13.5px}
+.incc>summary::-webkit-details-marker{display:none}.incc>summary::before{content:"▸";color:var(--muted);transition:transform .15s}.incc[open]>summary::before{transform:rotate(90deg)}
+.incc>summary b{color:var(--navy)}.incc>summary .cnt{font-size:12px;color:var(--muted)}
 /* ── Historial de la persona ── */
-.hist td.r,.hist th.r{text-align:right}.hist tr.tot td{font-weight:700;background:#f2f6fb;border-top:2px solid var(--line)}
+.hist td.r,.hist th.r{text-align:right}.hist td.m{white-space:nowrap}.hist td.nd{color:var(--muted);text-align:center}.hist tr.tot td{font-weight:700;background:#f2f6fb;border-top:2px solid var(--line)}
 /* ── Buscador global de personas ── */
 .gbus{position:relative;flex:1;min-width:220px;max-width:520px}
 .gbus input{width:100%;border:0;border-radius:10px;padding:9px 12px 9px 34px;font:inherit;font-size:14px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235f6b78' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") 11px 50% no-repeat;color:#111a26}
@@ -729,14 +737,14 @@ function formFix(x,id){
     return '<form class="fix" data-fix="'+id+'" data-k="marca" data-n="'+esc(x.p.n)+'" data-f="'+x.f+'">'+campo('entrada','Entrada')+campo('salida','Salida',1)+
     '<label class="wide">Motivo<input name="motivo" value="'+esc(v.motivo||'')+'" placeholder="'+(pide?'Ej.: lista de asistencia firmada, el reloj registró mal la hora':'Ej.: el reloj no tomó la huella')+'" required></label>'+
     (pide?'<div class="aviso">Cambiar una hora que registró el reloj se envía como <b>solicitud</b>: la aprueba el Subdirector o la Administradora (Lic. Blanca Álvarez). Mientras tanto el día queda «por aprobar» y el ciclo no se puede enviar.</div>':'')+
-    '<button class="btn pri sm" type="submit">'+(pide?'Enviar solicitud':'Guardar')+'</button></form>';}
+    '<button class="btn pri sm" type="submit">'+(pide?'Enviar solicitud':'Guardar')+'</button><button class="btn ghost sm" type="button" data-cancelfix="'+id+'">Cancelar</button></form>';}
   const t=v.tipo||'vacaciones';
   return '<form class="fix" data-fix="'+id+'" data-k="'+x.k+'" data-n="'+esc(x.p.n)+'" data-f="'+x.f+'">'+
     '<label>Tipo<select name="tipo">'+TIPOS.map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===t?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'+
     '<label'+(t==='vacaciones'?'':' hidden')+' data-sh="vacaciones">Hasta<input type="date" name="hasta" value="'+esc(v.hasta||(x.k==='sin'?R.D.ciclo.to:x.f))+'" min="'+x.f+'"></label>'+
     '<label'+(t==='txt'||t==='art18'?'':' hidden')+' data-sh="txt art18">Horas<input type="number" name="horas" min="0.5" max="12" step="0.5" value="'+esc(v.horas||8)+'"></label>'+
     '<label class="wide">Detalle<input name="motivo" value="'+esc(v.motivo||'')+'" placeholder="Ej.: certificado médico N°…, oficio, destino del viaje"></label>'+
-    '<button class="btn pri sm" type="submit">Guardar</button></form>';
+    '<button class="btn pri sm" type="submit">Guardar</button><button class="btn ghost sm" type="button" data-cancelfix="'+id+'">Cancelar</button></form>';
 }
 function guardarFix(f){
   const fd=Object.fromEntries(new FormData(f).entries()),k=f.dataset.k,n=f.dataset.n,fecha=f.dataset.f;
@@ -841,10 +849,10 @@ function fHistorial(p,P){
     '<div class="k g"><small>Monto de horas extra</small><b>'+monto(T.hp,r)+'</b><span>a la rata actual '+rataTxt(r)+'</span></div>'+
     '<div class="k"><small>Alimentación y transporte</small><b>'+B(T.vt)+'</b><span>alim. '+B(T.al)+' · transp. '+B(T.tr)+'</span></div>'+
     '<div class="k b"><small>T.C. generado</small><b>'+H(T.tx)+' h</b><span>'+(V?'vigente hoy '+legHH(V.saldo)+' h'+(V.vencido>1e-9?' · vencido '+legHH(V.vencido)+' h':''):'en los ciclos publicados')+'</span></div></div>';
-  h+='<div class="acts" style="border-top:0;border-bottom:1px solid var(--line);background:none"><span class="why">Todo lo que se le calculó y pagó, ciclo por ciclo. El monto de horas extra usa la rata actual (Art. 99). Para el detalle de un ciclo, elíjalo arriba en «Ciclo».</span></div>';
+  h+='<div class="acts" style="border-top:0;border-bottom:1px solid var(--line);background:none">'+(L.length?'<button class="btn pri sm" type="button" id="pdfHst">Generar PDF</button><button class="btn ghost sm" type="button" id="xlsHst">Generar Excel</button>':'')+'<span class="why">Todo lo que se le calculó y pagó, ciclo por ciclo. El monto de horas extra usa la rata actual (Art. 99). Para el detalle de un ciclo, elíjalo arriba en «Ciclo».</span></div>';
   if(!L.length)h+='<div class="empty">Todavía no hay ciclos publicados con datos de esta persona.</div>';
   else h+='<table class="hist"><thead><tr><th>Ciclo</th><th class="r">Días marcados</th><th class="r">H. extra calculadas</th><th class="r">H. extra pagadas</th><th class="r">Monto H.E.</th><th class="r">T.C. generado</th><th class="r">Alimentación</th><th class="r">Transporte</th><th class="r">Total alim. y transp.</th></tr></thead><tbody>'+
-    L.map(x=>'<tr'+(x.c===R.ciclo?' style="background:#fffbe8"':'')+'><td>'+fds(x.c)+' al '+fds(x.h)+(x.c===R.ciclo?' <span class="tag t-rev">en pantalla</span>':'')+'</td><td class="r m">'+(x.dm||0)+'</td><td class="r m">'+esc(x.he)+'</td><td class="r m"><b>'+H(Math.floor(hm(x.hp)+1e-9))+'</b></td><td class="r m">'+monto(Math.floor(hm(x.hp)+1e-9),r)+'</td><td class="r m">'+esc(x.tx)+'</td><td class="r m">'+B(+x.al||0)+'</td><td class="r m">'+B(+x.tr||0)+'</td><td class="r m"><b>'+B(+x.vt||0)+'</b></td></tr>').join('')+
+    L.map(x=>'<tr'+(x.c===R.ciclo?' style="background:#fffbe8"':'')+'><td>'+fds(x.c)+' al '+fds(x.h)+(x.c===R.ciclo?' <span class="tag t-rev">en pantalla</span>':'')+'</td><td class="r m">'+(x.dm==null?'—':x.dm)+'</td>'+(x.sd?'<td class="nd" colspan="4">sin detalle de horas extra publicado</td>':'<td class="r m">'+esc(x.he)+'</td><td class="r m"><b>'+H(Math.floor(hm(x.hp)+1e-9))+'</b></td><td class="r m">'+monto(Math.floor(hm(x.hp)+1e-9),r)+'</td><td class="r m">'+esc(x.tx)+'</td>')+'<td class="r m">'+B(+x.al||0)+'</td><td class="r m">'+B(+x.tr||0)+'</td><td class="r m"><b>'+B(+x.vt||0)+'</b></td></tr>').join('')+
     '<tr class="tot"><td>Total</td><td class="r m">'+T.dm+'</td><td class="r m">'+H(T.he)+'</td><td class="r m">'+H(T.hp)+'</td><td class="r m">'+monto(T.hp,r)+'</td><td class="r m">'+H(T.tx)+'</td><td class="r m">'+B(T.al)+'</td><td class="r m">'+B(T.tr)+'</td><td class="r m">'+B(T.vt)+'</td></tr></tbody></table>';
   if(X&&X.he_pagadas_hhmm)h+='<div class="acts" style="background:none"><span class="why">Desde el inicio del registro del reloj (incluye ciclos anteriores a la publicación): horas extra pagadas '+esc(X.he_pagadas_hhmm)+' h · B/. '+Number(X.he_monto_usd||0).toFixed(2)+' · T.C. generado '+esc(X.total_generado_hhmm||'00:00')+' h.</span></div>';
   return h;
@@ -860,7 +868,7 @@ function fAsistencia(p){
     const obs=[a.ajustado?'<span class="tag t-ok">Corregida</span>':'',tardTag(a),nv?'<span class="tag '+(nv.estado==='AUTORIZADA'?'t-ok':nv.estado==='POR_APROBAR'?'t-rev':'t-cap')+'">'+esc(nv.estado==='POR_APROBAR'?'Solicitud por aprobar':(TIPO_TXT[nv.tipo]||nv.tipo))+'</span><span class="wl">'+esc(titulo(nv.autor))+'</span>':'',lc?'<span class="tag t-rev">Guardando…</span>':'',u&&!a.ajustado&&!nv&&!lc?'<span class="tag t-rev">Una sola marca</span>':''].filter(Boolean).join(' ');
     return '<tr class="'+(he?'he':'')+(noLab(p,a.fecha)?' fs':'')+'"><td class="m">'+fds(a.fecha)+'</td><td>'+(a.dia||dia(a.fecha))+'</td><td class="m">'+(a.ajustado&&a.entrada_original&&a.entrada_original!==a.entrada?'<span class="adj">'+hora(a.entrada_original)+'</span>':'')+hora(a.entrada)+'</td>'+
       '<td class="m">'+(a.ajustado&&a.salida_original&&a.salida_original!==a.salida?'<span class="adj">'+hora(a.salida_original)+'</span>':'')+(u&&!a.ajustado?'—':hora(a.salida))+'</td><td class="r m">'+(a.horas_trabajadas||'—')+'</td><td class="r m">'+(he?a.horas_extra:'00:00')+'</td><td>'+obs+
-      (editable&&!nv&&!lc?' <button class="btn ghost sm" type="button" data-corregir="'+id+'" data-n="'+esc(p.n)+'" data-f="'+a.fecha+'" data-e="'+hhmm(a.entrada)+'" data-s="'+hhmm(u?'':a.salida)+'">Corregir</button>':'')+'</td></tr>'+
+      (editable&&!nv&&!lc?' <button class="btn ghost sm" type="button" data-corregir="'+id+'" data-n="'+esc(p.n)+'" data-f="'+a.fecha+'" data-e="'+hhmm(a.entrada)+'" data-s="'+hhmm(u?'':a.salida)+'">'+(R.open[id]?'Cerrar':'Corregir')+'</button>':'')+'</td></tr>'+
       (R.open[id]&&editable?'<tr><td colspan="7">'+formFix({k:'marca',p,f:a.fecha,ent:hhmm(a.entrada),reloj:u?(nHora(a.entrada)<12*60?{e:hhmm(a.entrada),s:''}:{e:'',s:hhmm(a.entrada)}):{e:hhmm(a.entrada_original||a.entrada),s:hhmm(a.salida_original||a.salida)}},id)+'</td></tr>':'');}).join('')+
   '</tbody><tfoot><tr><td colspan="4">Totales · '+p.asi.length+' días con marcas'+(tard.n?' · '+tard.n+' tardanza'+(tard.n>1?'s':'')+' ('+tard.c+' compensada'+(tard.c===1?'':'s')+')':'')+'</td><td class="r m">'+H(p.asi.reduce((s,a)=>s+Hf(a.horas_trabajadas),0))+'</td><td class="r m">'+H(p.he)+'</td><td>Se pagan '+H(p.hp)+' h · a T.C. '+H(p.tx)+' h</td></tr></tfoot></table>';
 }
@@ -945,9 +953,79 @@ function vCierre(){
 }
 
 /* ── Historial y bitácora ── */
+const hmH=x=>{const m=String(x||'').match(/(\d+):(\d{2})/);return m?(+m[1])+(+m[2])/60:0;};
+const hpE=x=>Math.floor(hmH(x.hp)+1e-9);
+function histDe(p){const Hx=R.hidx&&R.hidx.personas||{};return (Hx[p.jn||p.n]||Hx[p.n]||(Object.entries(Hx).find(([k])=>norm(k)===norm(p.n))||[])[1]||[]).slice().reverse();}
+/* Quién entra en los totales: jefes y secretarias solo ven a su personal; la Dirección, a todos */
+function histVisibles(){
+  const Hx=R.hidx&&R.hidx.personas||{},n=nivel(),lim=n==='JEFE'||n==='SECRETARIA',sal={},mios={};
+  Object.keys(R.S.personas||{}).forEach(d=>(R.S.personas[d]||[]).forEach(x=>{const k=norm(x.n);mios[k]=1;if(+x.sal>0)sal[k]=+x.sal;}));
+  return Object.keys(Hx).filter(nm=>!lim||mios[norm(nm)]).map(nm=>({n:nm,k:norm(nm),E:Hx[nm],sal:sal[norm(nm)]||0}));
+}
+function histAgregar(dep){
+  const V=histVisibles(),C={},A={},ar={},z=()=>({n:0,nhe:0,he:0,hp:0,mo:0,ss:0,tx:0,al:0,tr:0,vt:0,sd:0});
+  V.forEach(v=>{const r=v.sal>0?(v.sal>1000?6:5.5):null;v.E.forEach(x=>{const a=x.area||'Sin departamento';ar[a]=1;if(dep&&a!==dep)return;
+    const hp=hpE(x),act=(+x.dm||0)>0||hmH(x.he)>0||(+x.vt||0)>0;if(!act)return;const add=o=>{o.n++;if(x.sd)o.sd++;if(hp>0)o.nhe++;o.he+=hmH(x.he);o.hp+=hp;if(r)o.mo+=hp*r;else o.ss+=hp;o.tx+=hmH(x.tx);o.al+=+x.al||0;o.tr+=+x.tr||0;o.vt+=+x.vt||0;};
+    add(C[x.c]=C[x.c]||Object.assign({c:x.c,h:x.h},z()));
+    const g=A[a]=A[a]||Object.assign({a,ks:{}},z());add(g);g.ks[v.k]=1;});});
+  const L=Object.values(C).sort((a,b)=>b.c.localeCompare(a.c)),T=z();L.forEach(c=>Object.keys(T).forEach(k=>T[k]+=c[k]));
+  Object.values(A).forEach(g=>g.n=Object.keys(g.ks).length);
+  return {L,T,A:Object.values(A).sort((a,b)=>(b.mo+b.vt)-(a.mo+a.vt)),areas:Object.keys(ar).sort()};
+}
 function vHistorial(){
-  return '<div class="card"><h2>Ciclos publicados <small>los anteriores se abren en solo lectura</small></h2><table><thead><tr><th>Ciclo</th><th class="r">Colaboradores</th><th>Publicado</th><th></th></tr></thead><tbody>'+
+  if(R.hidx===undefined||R.hidx===null){historialIdx().then(render);return '<div class="empty"><span class="spin"></span> Leyendo el historial…</div>';}
+  let h='';
+  if(R.hidx&&R.hidx.personas){
+    const dep=R.hdep||'',G=histAgregar(dep),L=G.L,T=G.T;
+    h+='<div class="card"><h2>Lo pagado y generado, ciclo por ciclo <small>'+(dep?titulo(dep):(nivel()==='JEFE'||nivel()==='SECRETARIA'?'su personal':'todo el personal'))+'</small>'+
+      '<span style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto"><select id="selHdep" style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13.5px"><option value="">Todos los departamentos</option>'+G.areas.map(a=>'<option value="'+esc(a)+'"'+(a===dep?' selected':'')+'>'+esc(titulo(a))+'</option>').join('')+'</select>'+
+      (L.length?'<button class="btn pri sm" type="button" id="pdfHis">Generar PDF</button><button class="btn ghost sm" type="button" id="xlsHis">Generar Excel</button>':'')+'</span></h2>';
+    h+='<div class="kpis" style="padding:12px 14px 0">'+
+      '<div class="k"><small>Horas extra trabajadas</small><b>'+H(T.he)+' h</b><span>'+L.length+' ciclo'+(L.length===1?'':'s')+' publicados</span></div>'+
+      '<div class="k"><small>Horas extra pagadas</small><b>'+H(T.hp)+' h</b><span>'+B(T.mo)+' a la rata del Art. 99</span></div>'+
+      '<div class="k b"><small>T.C. generado</small><b>'+H(T.tx)+' h</b><span>horas extra que pasan a tiempo compensatorio</span></div>'+
+      '<div class="k"><small>Alimentación y transporte</small><b>'+B(T.vt)+'</b><span>alim. '+B(T.al)+' · transp. '+B(T.tr)+'</span></div>'+
+      '<div class="k g"><small>Total pagado</small><b>'+B(T.mo+T.vt)+'</b><span>horas extra + alimentación y transporte</span></div></div>';
+    h+=!L.length?'<div class="empty">No hay ciclos publicados con datos'+(dep?' de este departamento':'')+'.</div>':
+      '<table class="hist"><thead><tr><th>Ciclo</th><th class="r">Colaboradores</th><th class="r">H.E. trabajadas</th><th class="r">H.E. pagadas</th><th class="r">Monto H.E.</th><th class="r">T.C. generado</th><th class="r">Alimentación</th><th class="r">Transporte</th><th class="r">Total pagado</th><th></th></tr></thead><tbody>'+
+      L.map(c=>{const nd=c.sd&&c.sd===c.n;return '<tr'+(c.c===R.ciclo?' style="background:#fffbe8"':'')+'><td><b>'+fds(c.c)+' al '+fds(c.h)+'</b>'+(c.c===trabajo()?' <span class="tag t-cap">En curso</span>':'')+(nd?'<span class="wl">solo alimentación y transporte</span>':'')+'</td><td class="r m">'+c.n+(nd?'':'<span class="wl">'+c.nhe+' con H.E. pagadas</span>')+'</td>'+
+        (nd?'<td class="nd" colspan="4">sin detalle de horas extra publicado</td>':'<td class="r m">'+H(c.he)+'</td><td class="r m"><b>'+H(c.hp)+'</b></td><td class="r m">'+B(c.mo)+'</td><td class="r m">'+H(c.tx)+'</td>')+'<td class="r m">'+B(c.al)+'</td><td class="r m">'+B(c.tr)+'</td><td class="r m"><b>'+B(c.mo+c.vt)+'</b></td><td><button class="btn ghost sm" type="button" data-cyc="'+c.c+'">'+(c.c===R.ciclo?'Abierto':'Abrir')+'</button></td></tr>';}).join('')+
+      '<tr class="tot"><td>Total</td><td></td><td class="r m">'+H(T.he)+'</td><td class="r m">'+H(T.hp)+'</td><td class="r m">'+B(T.mo)+'</td><td class="r m">'+H(T.tx)+'</td><td class="r m">'+B(T.al)+'</td><td class="r m">'+B(T.tr)+'</td><td class="r m">'+B(T.mo+T.vt)+'</td><td></td></tr></tbody></table>';
+    h+='<div class="acts" style="background:none"><span class="why">El monto de horas extra se calcula con la rata actual del Art. 99 de cada colaborador (B/. 5.50 hasta B/. 1,000 de salario; B/. 6.00 por encima) y solo cuenta horas enteras.'+(T.ss?' '+H(T.ss)+' h pagadas son de personas sin salario en el padrón y no tienen monto.':'')+(L.some(c=>c.sd&&c.sd===c.n)?' Los ciclos '+L.filter(c=>c.sd&&c.sd===c.n).map(c=>fds(c.c)+' al '+fds(c.h)).reverse().join(' y ')+' se publicaron solo con alimentación y transporte: sus horas extra no están en el historial.':'')+' El ciclo en curso todavía puede cambiar.</span></div></div>';
+    if(!dep&&G.A.length>1)h+='<div class="card"><h2>Por departamento <small>todos los ciclos · toque uno para ver sus ciclos</small></h2><table class="hist"><thead><tr><th>Departamento</th><th class="r">Colaboradores</th><th class="r">H.E. trabajadas</th><th class="r">H.E. pagadas</th><th class="r">Monto H.E.</th><th class="r">T.C. generado</th><th class="r">Alim. y transp.</th><th class="r">Total pagado</th></tr></thead><tbody>'+
+      G.A.map(g=>'<tr><td><button class="lnk" type="button" data-hdep="'+esc(g.a)+'" style="border:0;background:none;padding:0;color:var(--blue);font:inherit;font-weight:700;cursor:pointer;text-align:left">'+esc(titulo(g.a))+'</button></td><td class="r m">'+g.n+'</td><td class="r m">'+H(g.he)+'</td><td class="r m">'+H(g.hp)+'</td><td class="r m">'+B(g.mo)+'</td><td class="r m">'+H(g.tx)+'</td><td class="r m">'+B(g.vt)+'</td><td class="r m"><b>'+B(g.mo+g.vt)+'</b></td></tr>').join('')+'</tbody></table></div>';
+  }
+  h+='<div class="card"><h2>Ciclos publicados <small>los anteriores se abren en solo lectura</small></h2><table><thead><tr><th>Ciclo</th><th class="r">Colaboradores</th><th>Publicado</th><th></th></tr></thead><tbody>'+
   (R.idx.ciclos||[]).map(c=>'<tr><td><b>'+fds(c.from)+' al '+fds(c.to)+'</b>'+(c.from===trabajo()?' <span class="tag t-cap">Vigente</span>':'')+'</td><td class="r m">'+c.colaboradores+'</td><td class="m">'+esc(c.publicado||'')+'</td><td><button class="btn ghost sm" type="button" data-cyc="'+c.from+'">'+(c.from===R.ciclo?'Abierto':'Abrir')+'</button></td></tr>').join('')+'</tbody></table></div>';
+  return h;
+}
+const HIS_COLS=['Ciclo','Colaboradores','H.E. trabajadas','H.E. pagadas','Monto H.E.','T.C. generado','Alimentación','Transporte','Total pagado'];
+function pdfHisGeneral(){
+  return async()=>{const dep=R.hdep||'',G=histAgregar(dep),L=G.L,T=G.T;
+    const {doc,y}=await pdfBase('HORAS EXTRA Y BENEFICIOS PAGADOS POR CICLO',[(dep?'DEPARTAMENTO: '+dep.toUpperCase():'TODO EL PERSONAL')+' · CICLOS PUBLICADOS'+(L.length?' DEL '+fds(L[L.length-1].c)+' AL '+fds(L[0].h):'')]);
+    doc.autoTable({startY:y,theme:'grid',head:[HIS_COLS],body:L.map(c=>{const nd=c.sd&&c.sd===c.n;return [fds(c.c)+' al '+fds(c.h)+(c.c===trabajo()?' (en curso)':''),String(c.n),nd?'—':H(c.he),nd?'—':H(c.hp),nd?'—':B(c.mo),nd?'—':H(c.tx),B(c.al),B(c.tr),B(c.mo+c.vt)];}),
+      foot:[['TOTAL','',H(T.he),H(T.hp),B(T.mo),H(T.tx),B(T.al),B(T.tr),B(T.mo+T.vt)]],
+      styles:{fontSize:7.6,cellPadding:3,halign:'center',lineColor:[0,0,0],lineWidth:.4,textColor:[20,20,20]},headStyles:{fillColor:[238,242,247],textColor:[11,31,58]},footStyles:{fillColor:[217,217,217],textColor:[20,20,20],fontStyle:'bold'},columnStyles:{0:{halign:'left',cellWidth:104}},margin:{left:36,right:36}});
+    if(!dep&&G.A.length>1){doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(11,31,58);doc.text('POR DEPARTAMENTO · TODOS LOS CICLOS',36,doc.lastAutoTable.finalY+20);
+      doc.autoTable({startY:doc.lastAutoTable.finalY+26,theme:'grid',head:[['Departamento','Colaboradores','H.E. trabajadas','H.E. pagadas','Monto H.E.','T.C. generado','Alim. y transp.','Total pagado']],body:G.A.map(g=>[titulo(g.a),String(g.n),H(g.he),H(g.hp),B(g.mo),H(g.tx),B(g.vt),B(g.mo+g.vt)]),
+        styles:{fontSize:7.6,cellPadding:3,halign:'center',lineColor:[0,0,0],lineWidth:.4,textColor:[20,20,20]},headStyles:{fillColor:[238,242,247],textColor:[11,31,58]},columnStyles:{0:{halign:'left'}},margin:{left:36,right:36}});}
+    doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(90,90,90);
+    doc.text('Monto de horas extra a la rata actual del Art. 99 de cada colaborador; solo horas enteras. «—»: ciclo publicado solo con alimentación y transporte.'+(T.ss?' '+H(T.ss)+' h pagadas sin monto (sin salario en el padrón).':'')+' El ciclo en curso todavía puede cambiar.',36,doc.lastAutoTable.finalY+12,{maxWidth:540});
+    pdfNumerar(doc);previa(doc,'HISTORIAL_PAGOS_'+(dep?clave(dep):'TODOS')+'_'+sello().slice(0,10)+'.pdf');};
+}
+function pdfHistorial(p,P){
+  return async()=>{await historialIdx();const L=histDe(p),r=rata(p),T={dm:0,he:0,hp:0,tx:0,al:0,tr:0,vt:0};
+    L.forEach(x=>{T.dm+=+x.dm||0;T.he+=hmH(x.he);T.hp+=hpE(x);T.tx+=hmH(x.tx);T.al+=+x.al||0;T.tr+=+x.tr||0;T.vt+=+x.vt||0;});
+    const {doc,y}=await pdfBase('HISTORIAL DE HORAS EXTRA Y BENEFICIOS',['CICLOS PUBLICADOS'+(L.length?' DEL '+fds(L[L.length-1].c)+' AL '+fds(L[0].h):'')]);
+    const yy=pdfFicha(doc,y,[['FUNCIONARIO',p.n,'CÉDULA',p.ced],['CARGO',p.cargo,'DEPARTAMENTO',titulo(R.dep)],['N° FUNCIONARIO',p.num,'RATA (ART. 99)',r?'B/. '+r.toFixed(2):'Sin salario en el padrón']]);
+    doc.autoTable({startY:yy,theme:'grid',head:[['Ciclo','Días marcados','H.E. calculadas','H.E. pagadas','Monto H.E.','T.C. generado','Alimentación','Transporte','Total alim. y transp.']],
+      body:L.map(x=>[fds(x.c)+' al '+fds(x.h),x.dm==null?'—':String(x.dm),x.sd?'—':x.he||'00:00',x.sd?'—':H(hpE(x)),x.sd?'—':monto(hpE(x),r),x.sd?'—':x.tx||'00:00',B(+x.al||0),B(+x.tr||0),B(+x.vt||0)]),
+      foot:[['TOTAL',String(T.dm),H(T.he),H(T.hp),monto(T.hp,r),H(T.tx),B(T.al),B(T.tr),B(T.vt)]],
+      styles:{fontSize:7.8,cellPadding:3,halign:'center',lineColor:[0,0,0],lineWidth:.4,textColor:[20,20,20]},headStyles:{fillColor:[238,242,247],textColor:[11,31,58]},footStyles:{fillColor:[217,217,217],textColor:[20,20,20],fontStyle:'bold'},columnStyles:{0:{halign:'left',cellWidth:100}},margin:{left:36,right:36}});
+    const X=P&&P.txt;let yN=doc.lastAutoTable.finalY+12;doc.setFontSize(7.5);doc.setTextColor(90,90,90);
+    doc.text('Monto de horas extra a la rata actual (Art. 99); solo horas enteras.'+(L.some(x=>x.sd)?' «—»: ciclo publicado solo con alimentación y transporte.':''),36,yN);
+    if(X&&X.he_pagadas_hhmm){yN+=11;doc.text('Desde el inicio del registro del reloj: horas extra pagadas '+X.he_pagadas_hhmm+' h · B/. '+Number(X.he_monto_usd||0).toFixed(2)+' · T.C. generado '+(X.total_generado_hhmm||'00:00')+' h.',36,yN,{maxWidth:540});}
+    pdfPie(doc);previa(doc,'HISTORIAL_'+clave(p.n)+'.pdf');};
 }
 function vBitacora(){
   return '<div class="card"><h2>Bitácora <small>quién registra, quién envía, quién autoriza, quién imprime</small><button class="btn ghost sm" type="button" id="bRefBit">Actualizar</button></h2><ul class="log">'+
@@ -1543,6 +1621,8 @@ document.addEventListener('click',e=>{
   if(d.ft){R.ft=d.ft;render();return;}
   if(d.te){if(e.target.closest('label.tech'))return;teMarcar(d.te,R.te.sel.indexOf(d.te)<0);return;}
   if(d.abrir){R.open[d.abrir]=R.open[d.abrir]?undefined:{};if(!R.open[d.abrir])delete R.open[d.abrir];render();return;}
+  if(d.hdep!=null&&t.matches('[data-hdep]')){R.hdep=d.hdep;render();window.scrollTo(0,0);return;}
+  if(d.cancelfix){delete R.open[d.cancelfix];render();return;}
   if(d.corregir){R.open[d.corregir]=R.open[d.corregir]?undefined:{entrada:d.e,salida:d.s};if(!R.open[d.corregir])delete R.open[d.corregir];render();return;}
   if(d.autorizar){autorizar(d.autorizar);return;}
   if(d.devolver){devolver(d.devolver,d.dep);return;}
@@ -1575,6 +1655,15 @@ document.addEventListener('click',e=>{
     // Una sola llamada al servidor: los códigos ya cargados (o, si no, el servidor usa los guardados).
     // Antes se pedían los códigos primero y eso sumaba una segunda vuelta completa al servidor (~5–10 s).
     teGenerar([p.jn||p.n],R.D.ciclo.from,R.D.ciclo.to,R.te.cods?teCodsActuales():{},t);return;}
+  if(id==='pdfHis'){conBoton(t,pdfHisGeneral());return;}
+  if(id==='xlsHis'){const dep=R.hdep||'',G=histAgregar(dep);conBoton(t,()=>excel('HISTORIAL_PAGOS_'+(dep?clave(dep):'TODOS'),'Horas extra y beneficios pagados por ciclo',[['Alcance',dep?titulo(dep):'Todo el personal visible'],['Monto H.E.','Rata actual del Art. 99; solo horas enteras']],
+    [{h:'Ciclo',w:26},{h:'Colaboradores',t:'num',w:12},{h:'H.E. trabajadas (h)',t:'dec',w:13},{h:'H.E. pagadas (h)',t:'num',w:12},{h:'Monto H.E. B/.',t:'dec',w:13},{h:'T.C. generado (h)',t:'dec',w:13},{h:'Alimentación B/.',t:'dec',w:13},{h:'Transporte B/.',t:'dec',w:13},{h:'Total pagado B/.',t:'dec',w:14}],
+    G.L.map(c=>{const nd=c.sd&&c.sd===c.n;return [fds(c.c)+' al '+fds(c.h)+(c.c===trabajo()?' (en curso)':''),c.n,nd?'':+c.he.toFixed(2),nd?'':c.hp,nd?'':+c.mo.toFixed(2),nd?'':+c.tx.toFixed(2),+c.al.toFixed(2),+c.tr.toFixed(2),+(c.mo+c.vt).toFixed(2)];}).concat([{sub:['TOTAL','',+G.T.he.toFixed(2),G.T.hp,+G.T.mo.toFixed(2),+G.T.tx.toFixed(2),+G.T.al.toFixed(2),+G.T.tr.toFixed(2),+(G.T.mo+G.T.vt).toFixed(2)]}])
+      .concat(!dep&&G.A.length>1?[{sec:'Por departamento · todos los ciclos'}].concat(G.A.map(g=>[titulo(g.a),g.n,+g.he.toFixed(2),g.hp,+g.mo.toFixed(2),+g.tx.toFixed(2),'','',+(g.mo+g.vt).toFixed(2)])):[])));return;}
+  if(id==='pdfHst'&&p){persona(p.jn||p.n).then(P=>conBoton(t,pdfHistorial(p,P)));return;}
+  if(id==='xlsHst'&&p){const L=histDe(p),r=rata(p);conBoton(t,()=>excel('HISTORIAL_'+clave(p.n),'Historial de horas extra y beneficios · '+titulo(p.n),[['Cédula',p.ced||''],['N° de empleado',p.num||''],['Cargo',p.cargo||''],['Departamento',titulo(R.dep)],['Rata (Art. 99)',rataTxt(r)]],
+    [{h:'Ciclo',w:26},{h:'Días marcados',t:'num',w:10},{h:'H.E. calculadas',w:12},{h:'H.E. pagadas (h)',t:'num',w:12},{h:'Monto H.E. B/.',t:'dec',w:13},{h:'T.C. generado',w:12},{h:'Alimentación B/.',t:'dec',w:13},{h:'Transporte B/.',t:'dec',w:13},{h:'Total alim. y transp. B/.',t:'dec',w:15}],
+    L.map(x=>[fds(x.c)+' al '+fds(x.h),x.dm==null?'':+x.dm,x.sd?'':x.he||'00:00',x.sd?'':hpE(x),r&&!x.sd?hpE(x)*r:'',x.sd?'':x.tx||'00:00',+x.al||0,+x.tr||0,+x.vt||0])));return;}
   if(id==='pdfAsi'&&p){conBoton(t,pdfAsistencia(p));return;}
   if(id==='pdfHE'&&p){conBoton(t,pdfHE(p));return;}
   if(id==='xlsHEp'&&p){const r=rata(p),F=firmasJefe(),fl=[];seccionesHE(p).forEach(g=>{fl.push({sec:g.t});g.d.forEach(a=>fl.push({fin:g.fs,v:[fds(a.fecha),a.dia||dia(a.fecha),heDesde(a),heHasta(a),a.horas_extra,tardTxt(a)]}));fl.push({sub:['Subtotal · '+g.t.toLowerCase(),'','','',H(g.h),'']});});
@@ -1596,6 +1685,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$('dd').hidden=true;});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-fix]');if(f){e.preventDefault();guardarFix(f);}});
 document.addEventListener('change',e=>{
+  if(e.target.id==='selHdep'){R.hdep=e.target.value;render();return;}
   if(e.target.id==='selCyc'){const v=e.target.value;$('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo el ciclo…</div>';
     cargarCiclo(v).then(()=>{R.fic=null;R.tab=tabs()[0][0];render();if(cicloSes()!==R.sesCiclo)refrescarSesion();if(R.dep)precargarPersonas(R.dep).then(render);}).catch(er=>toast(er.message,5000));return;}
   if(e.target.classList.contains('techk')){if(!teMarcar(e.target.value,e.target.checked))e.target.checked=false;return;}
@@ -2157,28 +2247,31 @@ async function cargarVacaciones(emp, fresco, silencioso){
   }
 }
 
+/* Reloj de vacaciones: el anillo es lo tomado de los días otorgados; al centro, lo que queda */
+function vacReloj(tom,tot,agot){
+  const R1=52,C1=2*Math.PI*R1,f=tot>0?Math.max(0,Math.min(1,tom/tot)):0,disp=Math.max(0,tot-tom),col=agot?'#9aa5b1':disp<=5?'#c98a12':'#1e7e34';
+  return '<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="'+tom+' de '+tot+' días tomados">'+
+    '<circle cx="70" cy="70" r="'+R1+'" fill="none" stroke="#e6ebf2" stroke-width="12"/>'+
+    (f>0?'<circle cx="70" cy="70" r="'+R1+'" fill="none" stroke="'+col+'" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+(C1*f).toFixed(1)+' '+C1.toFixed(1)+'" transform="rotate(-90 70 70)"/>':'')+
+    '<text x="70" y="70" text-anchor="middle" font-size="28" font-weight="700" fill="'+(agot?'#8792a0':'#0b1f3a')+'" font-family="inherit">'+disp+'</text>'+
+    '<text x="70" y="89" text-anchor="middle" font-size="11.5" fill="#5f6b78" font-family="inherit">'+(agot?'agotada':disp===1?'día disponible':'días disponibles')+'</text></svg>';}
 function pintarVacaciones(d){
   const res=d.resoluciones||[];
   const sinRes = !res.length;
-
-  const filas=res.map(r=>{
-    const agotada = r.disponibles<=0;
-    const esProxima = d.proxima_fifo && d.proxima_fifo.num===r.num && d.proxima_fifo.anio===r.anio;
-    return `<tr${agotada?' style="color:var(--muted)"':''}>
-      <td class="num">${r.num||'—'}</td>
-      <td class="num">${r.anio||'—'}</td>
-      <td class="num">${r.otorgados}</td>
-      <td class="num">${r.consumidos}</td>
-      <td class="num"><strong style="color:${agotada?'var(--muted)':'var(--ok)'}">${r.disponibles}</strong></td>
-      <td class="l" style="font-size:11.5px">${esProxima
-        ? '<span style="background:var(--blue-soft);color:var(--blue);padding:2px 9px;border-radius:20px;font-weight:700">Se consume primero</span>'
-        : (agotada?'Agotada':'')}</td>
-      <td>${r.consumidos>0
-        ? '<span style="font-size:11px;color:var(--muted)">en uso</span>'
-        : `<button class="btn btn-2" style="padding:4px 11px;font-size:11.5px"
-             onclick="eliminarResolucion('${r.id}')">Eliminar</button>`}</td>
-    </tr>`;
-  }).join('');
+  const sumO=res.reduce((a,r)=>a+(+r.otorgados||0),0),sumC=res.reduce((a,r)=>a+(+r.consumidos||0),0);
+  const relojesVac=`<div class="panel">
+    <div class="panel-h"><div><div class="panel-t">Vacaciones · días por resolución</div><div class="kpi-s">${d.employee} · de la más antigua a la más reciente · se consume primero la más antigua</div></div></div>
+    <div class="vacg">
+      <div class="a18c tot"><h4>Total</h4><div class="d">${res.length} resolución${res.length===1?'':'es'}</div>${vacReloj(sumC,sumO,false)}
+        <div class="q"><b>${sumC}</b> de ${sumO} días tomados</div><div class="q">no vencen</div></div>
+      ${res.map(r=>{const ag=r.disponibles<=0,pr=d.proxima_fifo&&d.proxima_fifo.num===r.num&&d.proxima_fifo.anio===r.anio;
+        return `<div class="a18c ${pr?'act':ag?'ago':''}"><h4>Res. ${r.num||'—'}-${r.anio||'—'}</h4><div class="d">${r.otorgados} días otorgados</div>${vacReloj(+r.consumidos||0,+r.otorgados||0,ag)}
+          <div class="q"><b>${r.consumidos}</b> de ${r.otorgados} días tomados</div>
+          ${pr?'<span class="tagv" style="background:var(--blue-soft);color:var(--blue)">Se consume primero</span>':ag?'<span class="tagv" style="background:#eef1f5;color:var(--muted)">Agotada</span>':''}
+          ${r.consumidos>0?'':`<div style="margin-top:8px"><button class="btn btn-2" style="padding:4px 11px;font-size:11.5px" onclick="eliminarResolucion('${r.id}')">Eliminar</button></div>`}</div>`;}).join('')}
+    </div>
+    <div class="a18ley"><span><i style="background:#1e7e34"></i>días tomados</span><span><i style="background:#c98a12"></i>quedan 5 días o menos</span><span><i style="background:#9aa5b1"></i>resolución agotada</span></div>
+  </div>`;
 
   const periodos=(d.periodos||[]).map(p=>`
     <div class="lote-item">
@@ -2197,7 +2290,7 @@ function pintarVacaciones(d){
       <div class="kpi-s">Alta de días otorgados por resolución administrativa</div></div>
     <div class="panel-b">
       <div class="aviso">Una resolución registrada no se edita: es un acto administrativo.
-      Si hay un error, elimínala en la tabla de arriba y regístrala de nuevo.
+      Si hay un error, elimínala con el botón Eliminar de su reloj, arriba, y regístrala de nuevo.
       Solo pueden eliminarse las que aún no tienen días consumidos.</div>
       <div class="row">
       <div class="fld"><label for="vr-num">N° resolución</label>
@@ -2243,32 +2336,10 @@ function pintarVacaciones(d){
   }
 
   return `
-  <div class="kpis">
-    <div class="kpi"><div class="kpi-l">Días disponibles</div>
-      <div class="kpi-v" style="color:${d.total_disponibles>0?'var(--ok)':'var(--muted)'}">${d.total_disponibles}</div>
-      <div class="kpi-s">sin vencimiento</div></div>
-    <div class="kpi"><div class="kpi-l">Días otorgados</div><div class="kpi-v">${d.total_otorgados}</div>
-      <div class="kpi-s">${res.length} resolución(es)</div></div>
-    <div class="kpi"><div class="kpi-l">Días tomados</div><div class="kpi-v">${d.total_tomados}</div>
-      <div class="kpi-s">períodos registrados</div></div>
-  </div>
+  ${relojesVac}
 
   ${formDias}
 
-  <div class="panel">
-    <div class="panel-h">
-      <div><div class="panel-t">Resoluciones</div>
-        <div class="kpi-s">${d.employee} · ordenadas de la más antigua a la más reciente</div></div>
-    </div>
-    <div style="padding:0">
-      <table>
-        <thead><tr><th>Resolución</th><th>Año</th><th>Otorgados</th>
-          <th>Consumidos</th><th>Disponibles</th><th style="text-align:left">Estado</th>
-          <th></th></tr></thead>
-        <tbody>${filas}</tbody>
-      </table>
-    </div>
-  </div>
   <div class="aviso">
     Las vacaciones son derecho adquirido: no vencen. El consumo es FIFO, es decir,
     se agota primero la resolución más antigua. Si el colaborador pide 30 días y
@@ -2283,6 +2354,9 @@ function pintarVacaciones(d){
 }
 
 /* ── Incidencias: ausencias, tardanzas, artículos ── */
+function cicloDeFecha(f){const y=+String(f).slice(0,4),m=+String(f).slice(5,7),d=+String(f).slice(8,10);
+  let fy=y,fm=m;if(d<16){fm--;if(fm<1){fm=12;fy--;}}let ty=fy,tm=fm+1;if(tm>12){tm=1;ty++;}const z=n=>String(n).padStart(2,'0');
+  return {from:fy+'-'+z(fm)+'-16',to:ty+'-'+z(tm)+'-15'};}
 async function cargarIncidencias(emp,desde,hasta,fresco,silencioso){
   const cont=document.getElementById('res-inc');
   if(!silencioso) cont.innerHTML='<div class="panel"><div class="msg"><span class="spin"></span> Cargando incidencias…</div></div>';
@@ -2355,7 +2429,7 @@ function pintarIncidencias(d){
       <div class="kpi-v" style="color:${colorTipo(k)}">${d.por_tipo[k]}</div>
       <div class="kpi-s">en total</div></div>`).join('');
 
-  const filas=items.map(x=>{
+  const fila=x=>{
     const esAuto=/BIO|AUTO/i.test(String(x.origen||''));
     const btnDes = esAuto
       ? '<span style="font-size:11px;color:#bbb" title="Detectada por el biométrico">automática</span>'
@@ -2368,7 +2442,15 @@ function pintarIncidencias(d){
       <td class="l" style="font-size:11.5px;color:var(--muted)">${x.origen||''}</td>
       <td style="text-align:center">${btnDes}</td>
     </tr>`;
-  }).join('');
+  };
+  // Agrupadas por ciclo de pago (16 de un mes al 15 del siguiente), el más reciente primero y abierto
+  const grupos={};items.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).forEach(x=>{const c=cicloDeFecha(x.fecha);(grupos[c.from]=grupos[c.from]||{c,L:[]}).L.push(x);});
+  const filas=Object.values(grupos).sort((a,b)=>b.c.from.localeCompare(a.c.from)).map((g,i)=>{
+    const cnt={};g.L.forEach(x=>{const t=capTipo(x.tipo);cnt[t]=(cnt[t]||0)+1;});
+    return `<details class="incc"${i===0?' open':''}><summary><b>${fFecha(g.c.from)} al ${fFecha(g.c.to)}</b>${g.c.from===trabajo()?' <span class="tag t-cap">Vigente</span>':''}
+      <span class="cnt">${g.L.length} incidencia${g.L.length===1?'':'s'} · ${Object.entries(cnt).map(([t,n])=>`<span style="color:${colorTipo(t)};font-weight:600">${n} ${t.toLowerCase()}</span>`).join(' · ')}</span></summary>
+      <table><thead><tr><th>Fecha</th><th style="text-align:left">Tipo</th><th style="text-align:left">Detalle</th><th style="text-align:left">Origen</th><th style="width:100px"></th></tr></thead>
+      <tbody>${g.L.map(fila).join('')}</tbody></table></details>`;}).join('');
 
   return `
   <div class="kpis">
@@ -2382,17 +2464,13 @@ function pintarIncidencias(d){
   <div class="panel">
     <div class="panel-h">
       <div><div class="panel-t">Registro de incidencias</div>
-        <div class="kpi-s">${d.employee} · historial completo (todas las fechas)</div></div>
-      <button class="btn" style="padding:6px 12px;font-size:12.5px" title="Vuelve a leer las incidencias con los datos más recientes (vacaciones, permisos, etc.)" onclick="cargarIncidencias(EMP_ACTUAL,null,null,true,false)">↻ Recargar</button>
-      <button class="btn" style="padding:6px 12px;font-size:12.5px" onclick="exportarIncidenciasExcel()">Generar Excel</button>
+        <div class="kpi-s">${d.employee} · historial completo, agrupado por ciclo (toque un ciclo para abrirlo o cerrarlo)</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" style="padding:6px 12px;font-size:12.5px" title="Vuelve a leer las incidencias con los datos más recientes (vacaciones, permisos, etc.)" onclick="cargarIncidencias(EMP_ACTUAL,null,null,true,false)">↻ Recargar</button>
+        <button class="btn" style="padding:6px 12px;font-size:12.5px" onclick="exportarIncidenciasExcel()">Generar Excel</button>
+      </div>
     </div>
-    <div style="padding:0">
-      <table>
-        <thead><tr><th>Fecha</th><th style="text-align:left">Tipo</th>
-          <th style="text-align:left">Detalle</th><th style="text-align:left">Origen</th><th style="width:100px"></th></tr></thead>
-        <tbody>${filas}</tbody>
-      </table>
-    </div>
+    <div style="padding:0">${filas}</div>
   </div>
   <div class="kpi-s" style="padding:0 4px 14px">
     Las tardanzas provienen del reloj biométrico; las ausencias y permisos, de la app
@@ -2608,7 +2686,7 @@ function exportarIncidenciasExcel(){
   const d=window.__incData; if(!d||!d.incidencias||!d.incidencias.length){ toast('No hay incidencias para exportar.'); return; }
   const cap=t=>{const s=String(t||'').trim().toLowerCase();return s?s.charAt(0).toUpperCase()+s.slice(1):'';};
   excel('INCIDENCIAS_'+clave(d.employee||EMP_ACTUAL),'Registro de incidencias · '+titulo(d.employee||EMP_ACTUAL),[['Período','2026 en adelante']],
-    [{h:'Fecha',w:12},{h:'Tipo',w:22},{h:'Detalle',w:46},{h:'Origen',w:30}],d.incidencias.map(x=>[fds(x.fecha),cap(x.tipo),limpiarDetalle(x.detalle||''),x.origen||'']));
+    [{h:'Ciclo',w:24},{h:'Fecha',w:12},{h:'Tipo',w:22},{h:'Detalle',w:46},{h:'Origen',w:30}],d.incidencias.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).map(x=>{const c=cicloDeFecha(x.fecha);return [fds(c.from)+' al '+fds(c.to),fds(x.fecha),cap(x.tipo),limpiarDetalle(x.detalle||''),x.origen||''];}));
 }
 
 /* Al registrar, el servidor devuelve la persona ya recalculada: se guarda para que la pantalla la muestre */
