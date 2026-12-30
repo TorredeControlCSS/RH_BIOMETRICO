@@ -801,7 +801,7 @@ async function preCargar(forzar){
   finally{P.cargando=false;render();}
 }
 setInterval(()=>{if(R.S&&R.tab==='pre'&&!document.hidden)preCargar();},60000);
-const AV_TXT={'llegaré tarde':'Llegaré tarde','no podré asistir':'No podrá asistir','saldré antes':'Saldrá antes','cita médica':'Cita médica','pedir tiempo compensatorio':'Pide tiempo compensatorio','pedir vacaciones':'Pide vacaciones','otro':'Otro'};
+const AV_TXT={'llegaré tarde':'Llegará tarde','no podré asistir':'No podrá asistir','saldré antes':'Saldrá antes','cita médica':'Cita médica','pedir tiempo compensatorio':'Pide tiempo compensatorio','pedir vacaciones':'Pide vacaciones','pedir permiso art. 18':'Pide permiso Art. 18','otro':'Otro'};
 function vPresencia(){
   const P=R.pre||(R.pre={fecha:preHoy(),data:null,cargando:false,ts:0,dep:''});
   if(!P.data&&!P.cargando&&!P.err)preCargar();
