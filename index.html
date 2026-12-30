@@ -589,7 +589,7 @@ function tabs(){
   const n=nivel(),L=esLista(R.dep)?[['lis','Listas físicas']]:[];
   if(n==='SECRETARIA')return L.concat([['emp','Empalme'],['res','Por resolver'],['pre','Presencia hoy'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
   if(n==='JEFE')return [['aut','Por autorizar'],['pre','Presencia hoy']].concat(L,[['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
-  return [['ava','Avance del ciclo'],['emp','Empalme'],['pre','Presencia hoy'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
+  return [['ava','Avance del ciclo'],['emp','Empalme'],['top','Topología'],['pre','Presencia hoy'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
 }
 
 /* ══ Render ═════════════════════════════════════════════════════ */
@@ -612,7 +612,7 @@ function render(){
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
   $('tabs').innerHTML='<div class="tabsc">'+T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
     (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+(t[0]==='adm'&&solPend().length?'<span class="n">'+solPend().length+'</span>':'')+(t[0]==='pre'&&avisosNuevos()?'<span class="n">'+avisosNuevos()+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
-  const V={emp:vEmpalme,pre:vPresencia,adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
+  const V={top:vTopologia,emp:vEmpalme,pre:vPresencia,adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=avisoCiclo()+barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
 }
@@ -633,7 +633,7 @@ function llaveCiclo(abrir){
   setTimeout(refrescarSesion,4000);
 }
 function barra(){
-  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm'||R.tab==='pre')return '';
+  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm'||R.tab==='pre'||R.tab==='top')return '';
   const S=R.S;let sel='';
   if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')</option>').join('')+'</select>';
   else sel='<span class="fixed">'+esc(titulo(R.dep))+'</span>';
@@ -784,6 +784,62 @@ function vAutorizar(){
 }
 
 
+
+
+/* ── Topología de secretarias y jefes (30-dic-2026) ───────────────────
+   Cada secretaria (o jefe) es un nodo que atiende uno o varios departamentos. Se arma aquí, sin tocar
+   la hoja ACCESOS_V3 a mano: los cambios viajan por la cola y la secretaria los ve al volver a entrar. */
+function topCargar(forzar){
+  const T=R.top||(R.top={nivel:'SECRETARIA',data:null,cargando:false,err:'',noSrv:false,nuevo:false,q:''});
+  if(T.cargando||(T.data&&!forzar))return T;T.cargando=true;
+  gas('v3_topologia',{pin:R.pin},45000).then(j=>{if(j&&j.ok){T.data=j;T.err='';T.noSrv=false;}else if(j&&/no soportada/i.test(j.error||''))T.noSrv=true;else T.err=(j&&j.error)||'No se pudo leer.';})
+    .catch(()=>{T.err='Sin conexión con el servidor.';}).finally(()=>{T.cargando=false;render();});
+  return T;
+}
+function topNodos(T){
+  const N={};(T.data.accesos||[]).filter(a=>a.nivel===T.nivel).forEach(a=>{const n=N[a.ced]||(N[a.ced]={ced:a.ced,nombre:a.nombre,deps:[]});if(a.dep&&n.deps.indexOf(a.dep)<0)n.deps.push(a.dep);});
+  return Object.values(N).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+}
+function topGuardar(ced,nombre,deps){
+  const T=R.top;T.data.accesos=(T.data.accesos||[]).filter(a=>!(a.ced===ced&&a.nivel===T.nivel)).concat((deps.length?deps:['']).map(d=>({ced,nombre,nivel:T.nivel,dep:d})));  // sin departamentos sigue visible su tarjeta hasta que se use «Quitar»
+  encolar('v3_topologia_guardar',{cedula:ced,nivel:T.nivel,deps:deps.join('|')},(T.nivel==='JEFE'?'Jefe':'Secretaria')+' · '+titulo(nombre)+' → '+(deps.length?deps.map(titulo).join(', '):'sin departamentos'));
+  render();
+}
+function vTopologia(){
+  if(nivel()!=='GERENCIAL')return '<div class="card"><div class="empty">Solo la Dirección arma la topología.</div></div>';
+  const T=topCargar();
+  if(T.noSrv)return '<div class="card"><div class="empty">La topología se activa en el servidor en unos minutos.</div></div>';
+  if(!T.data)return '<div class="card"><div class="empty">'+(T.err?esc(T.err):'<span class="spin"></span> Leyendo accesos y padrón…')+'</div></div>';
+  const D=T.data,deps=Object.keys(D.deps).sort((a,b)=>a.localeCompare(b,'es')),nodos=topNodos(T),cub={};
+  nodos.forEach(n=>n.deps.forEach(d=>{(cub[d]=cub[d]||[]).push(n.nombre);}));
+  const libres=deps.filter(d=>!cub[d]),tot=deps.reduce((s,d)=>s+D.deps[d],0),cubiertos=deps.filter(d=>cub[d]).reduce((s,d)=>s+D.deps[d],0),pct=tot?Math.round(100*cubiertos/tot):0;
+  const opcDep=(excl)=>deps.filter(d=>excl.indexOf(d)<0).map(d=>'<option value="'+esc(d)+'">'+esc(titulo(d))+' ('+D.deps[d]+')'+(cub[d]?' · ya con '+esc(cub[d].map(x=>titulo(x).split(' ')[0]).join(', ')):'')+'</option>').join('');
+  const etq=T.nivel==='JEFE'?'jefe':'secretaria';
+  let h='<div class="card"><h2>Topología de '+(T.nivel==='JEFE'?'jefes':'secretarias')+' <small>quién atiende a qué departamentos · cambia ACCESOS_V3</small>'+
+    '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm '+(T.nivel==='SECRETARIA'?'pri':'ghost')+'" type="button" data-topniv="SECRETARIA">Secretarias</button><button class="btn sm '+(T.nivel==='JEFE'?'pri':'ghost')+'" type="button" data-topniv="JEFE">Jefes</button><button class="btn ghost sm" type="button" id="topRec">'+(T.cargando?'<span class="spin"></span>':'↻')+'</button></span></h2>'+
+    '<div style="padding:12px 14px 4px"><div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px"><b>'+cubiertos+' de '+tot+' colaboradores tienen '+etq+' asignada'+(T.nivel==='JEFE'?'o':'')+'</b><span class="muted">'+pct+' % · '+(deps.length-libres.length)+' de '+deps.length+' departamentos</span></div>'+
+    '<div style="height:10px;border-radius:6px;background:var(--line);overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#1e7e34"></div></div></div>';
+  // Nodos
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;padding:12px 14px">'+nodos.map(n=>{const tp=n.deps.reduce((s,d)=>s+(D.deps[d]||0),0);
+    return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff">'+
+      '<div style="display:flex;align-items:center;gap:10px"><div style="width:38px;height:38px;border-radius:50%;background:var(--navy);color:#ffd166;display:flex;align-items:center;justify-content:center;font-weight:700">'+esc(titulo(n.nombre).split(' ').map(w=>w[0]).slice(0,2).join(''))+'</div>'+
+      '<div style="flex:1;min-width:0"><b>'+esc(titulo(n.nombre))+'</b><div class="muted" style="font-size:12.5px">'+n.deps.length+' departamento'+(n.deps.length===1?'':'s')+' · '+tp+' personas</div></div>'+
+      '<button class="btn ghost sm" type="button" data-topquitar="'+esc(n.ced)+'" title="Quitarle todos los departamentos">Quitar</button></div>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">'+(n.deps.length?n.deps.map(d=>'<span class="tag t-cap" style="display:inline-flex;gap:6px;align-items:center;padding:4px 8px">'+esc(titulo(d))+' · '+(D.deps[d]||0)+(cub[d]&&cub[d].length>1?' <b title="También la atiende '+esc(cub[d].filter(x=>x!==n.nombre).map(titulo).join(', '))+'">⚑</b>':'')+'<button type="button" data-topdel="'+esc(n.ced)+'|'+esc(d)+'" style="border:0;background:none;cursor:pointer;font-weight:700;color:inherit;padding:0 0 0 2px" aria-label="Quitar '+esc(titulo(d))+'">×</button></span>').join(''):'<span class="muted" style="font-size:13px">Sin departamentos</span>')+'</div>'+
+      '<select data-topadd="'+esc(n.ced)+'" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px"><option value="">+ Agregar departamento…</option>'+opcDep(n.deps)+'</select></div>';}).join('')+
+    '<div style="border:2px dashed var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;justify-content:center">'+
+      (T.nuevo?'<b style="font-size:13.5px">Nueva '+etq+'</b><input id="topQ" placeholder="Buscar en el padrón por nombre o cédula" value="'+esc(T.q||'')+'" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px">'+
+        (T.q&&T.q.length>=2?'<div style="max-height:180px;overflow:auto">'+D.gente.filter(g=>norm(g.nombre+' '+g.ced).indexOf(norm(T.q))>=0&&!nodos.some(n=>n.ced===g.ced)).slice(0,8).map(g=>'<button type="button" class="btn ghost sm" style="display:block;width:100%;text-align:left;margin-bottom:4px" data-topnuevo="'+esc(g.ced)+'|'+esc(g.nombre)+'"><b>'+esc(titulo(g.nombre))+'</b> · '+esc(g.cargo||'')+' · '+esc(titulo(g.dep||'sin depto'))+'</button>').join('')+'</div>':'')+
+        '<button class="btn ghost sm" type="button" id="topCancel">Cancelar</button>':
+       '<button class="btn sm" type="button" id="topNuevo">+ Agregar '+etq+'</button><span class="muted" style="font-size:12.5px;text-align:center">Elija a la persona del padrón y luego sus departamentos.</span>')+'</div></div>';
+  // Sin cubrir
+  h+='<div style="padding:4px 14px 12px"><b style="font-size:13.5px;color:var(--navy)">Departamentos sin '+etq+' ('+libres.length+')</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+
+    (libres.length?libres.map(d=>'<span class="tag t-gr" style="padding:5px 9px">'+esc(titulo(d))+' · '+D.deps[d]+'</span>').join(''):'<span class="tag t-ok">Todos cubiertos</span>')+'</div></div></div>';
+  // Personas sin departamento
+  if((D.sinDep||[]).length)h+='<div class="card"><h2>Personas sin departamento <small>no le aparecen a ninguna secretaria · asígneles uno</small></h2><table><thead><tr><th>Colaborador</th><th>Cédula</th><th>Cargo</th><th>Estado</th><th>Departamento</th></tr></thead><tbody>'+
+    D.sinDep.map(x=>'<tr><td><b>'+esc(titulo(x.nombre))+'</b></td><td class="m">'+esc(x.ced)+'</td><td>'+esc(x.cargo||'—')+'</td><td>'+esc(x.estado||'')+'</td><td><select data-topdep="'+esc(x.ced)+'|'+esc(x.nombre)+'" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px"><option value="">Elegir…</option>'+deps.map(d=>'<option value="'+esc(d)+'">'+esc(titulo(d))+'</option>').join('')+'</select></td></tr>').join('')+'</tbody></table></div>';
+  return h;
+}
 
 /* ── Empalme (30-dic-2026) ─────────────────────────────────────────────
    Sesión de Diego con cada secretaria para pasar lo que llevaban a mano a la herramienta, con corte al
@@ -1767,7 +1823,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.solalta!==undefined){const k='lis_'+t.dataset.solalta;R.open[k]=R.open[k]?undefined:{};if(!R.open[k])delete R.open[k];render();return;}
   if(t.dataset.pbaja!==undefined){const k='baja_'+clave(t.dataset.pbaja);R.open[k]={n:t.dataset.pbaja};render();return;}
 });
-document.addEventListener('input',e=>{if(e.target.id==='admBusca'){R.adm.q=e.target.value;const pos=e.target.selectionStart;render();const b=$('admBusca');if(b){b.focus();b.setSelectionRange(pos,pos);}}});
+document.addEventListener('input',e=>{if(e.target.id==='topQ'){R.top.q=e.target.value;const pos=e.target.selectionStart;render();const b=$('topQ');if(b){b.focus();b.setSelectionRange(pos,pos);}return;}if(e.target.id==='admBusca'){R.adm.q=e.target.value;const pos=e.target.selectionStart;render();const b=$('admBusca');if(b){b.focus();b.setSelectionRange(pos,pos);}}});
 document.addEventListener('change',e=>{if(e.target.id==='admDep'){R.adm.dep=e.target.value;render();}});
 document.addEventListener('click',e=>{
   if(e.target.classList&&e.target.classList.contains('techk'))return;
@@ -1782,6 +1838,13 @@ document.addEventListener('click',e=>{
   if(d.te){if(e.target.closest('label.tech'))return;teMarcar(d.te,R.te.sel.indexOf(d.te)<0);return;}
   if(d.abrir){R.open[d.abrir]=R.open[d.abrir]?undefined:{};if(!R.open[d.abrir])delete R.open[d.abrir];render();return;}
   if(d.hdep!=null&&t.matches('[data-hdep]')){R.hdep=d.hdep;render();window.scrollTo(0,0);return;}
+  if(d.topniv){R.top.nivel=d.topniv;R.top.nuevo=false;render();return;}
+  if(t.id==='topRec'){topCargar(true);return;}
+  if(t.id==='topNuevo'){R.top.nuevo=true;R.top.q='';render();const q=$('topQ');if(q)q.focus();return;}
+  if(t.id==='topCancel'){R.top.nuevo=false;render();return;}
+  if(d.topnuevo){const [ced,nom]=d.topnuevo.split('|');R.top.nuevo=false;R.top.data.accesos.push({ced,nombre:nom,nivel:R.top.nivel,dep:''});toast('Ahora elija sus departamentos en su tarjeta');render();return;}
+  if(d.topdel){const [ced,dep]=d.topdel.split('|');const n=topNodos(R.top).find(x=>x.ced===ced);if(n)topGuardar(ced,n.nombre,n.deps.filter(x=>x!==dep));return;}
+  if(d.topquitar){const n=topNodos(R.top).find(x=>x.ced===d.topquitar);if(n&&confirm('¿Quitarle a '+titulo(n.nombre)+' todos sus departamentos? Dejará de ver su personal en el panel.')){topGuardar(n.ced,n.nombre,[]);R.top.data.accesos=R.top.data.accesos.filter(a=>!(a.ced===n.ced&&a.nivel===R.top.nivel));render();}return;}
   if(d.empfic){R.fic=d.empfic;R.empFic=d.empfic;R.ft='txt';R.tab='per';render();window.scrollTo(0,0);return;}
   if(t.id==='empConf'){empConfirmar();return;}
   if(t.id==='empActa'){conBoton(t,pdfActaEmpalme());return;}
@@ -1850,6 +1913,9 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$('dd').hidden=true;});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-fix]');if(f){e.preventDefault();guardarFix(f);}});
 document.addEventListener('change',e=>{
+  if(e.target.dataset&&e.target.dataset.topadd!=null&&e.target.value){const ced=e.target.dataset.topadd,n=topNodos(R.top).find(x=>x.ced===ced);if(n)topGuardar(ced,n.nombre,n.deps.concat([e.target.value]));return;}
+  if(e.target.dataset&&e.target.dataset.topdep!=null&&e.target.value){const [ced,nom]=e.target.dataset.topdep.split('|'),dep=e.target.value;R.top.data.sinDep=R.top.data.sinDep.filter(x=>x.ced!==ced);R.top.data.deps[dep]=(R.top.data.deps[dep]||0)+1;
+    encolar('v3_persona_depto',{cedula:ced,depto:dep},'Departamento · '+titulo(nom)+' → '+titulo(dep));render();return;}
   if(e.target.id==='preFecha'){R.pre.fecha=e.target.value||preHoy();R.pre.data=null;preCargar(true);return;}
   if(e.target.id==='preDep'){R.pre.dep=e.target.value;render();return;}
   if(e.target.id==='selHdep'){R.hdep=e.target.value;render();return;}
