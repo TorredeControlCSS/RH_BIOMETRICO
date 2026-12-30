@@ -76,7 +76,7 @@ kbd{background:#eef1f5;border:1px solid var(--line);border-radius:4px;padding:0 
         <button class="btn" id="bBajar">Descargar GeoJSON</button>
         <button class="btn ghost" id="bReset">Volver al borrador</button>
       </div>
-      <div class="nota">El borrador mide unos 1.7 ha. Lo tracé desde tu captura de Google Maps, así que puede estar corrido 10–15 m: por eso hay que ajustarlo sobre la imagen real.</div>
+      <div class="nota">Este es el perímetro ajustado por Diego el 30-dic-2026 (2.44 ha). Si lo cambia aquí, péguele a Claude el nuevo para actualizar la app.</div>
     </div>
   </div>
   <div id="mapa"></div>
@@ -87,13 +87,13 @@ kbd{background:#eef1f5;border:1px solid var(--line);border-radius:4px;padding:0 
 <script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
 <script>
-/* Borrador trazado sobre la captura satelital (escala ≈0.28 m/px, anclada al pin de DINALOG). [lng, lat] */
-const BORRADOR=[[-79.4297856,9.0559128],[-79.4292061,9.0561633],[-79.4288533,9.0563011],[-79.4286769,9.056038],[-79.4284754,9.0557374],[-79.4283242,9.0554117],[-79.4285509,9.0549859],[-79.4287525,9.0548105],[-79.4292061,9.0547103]];
+/* Perímetro ajustado por Diego el 30-dic-2026 (copia oficial: ../geo/perimetro_cedis_panama.geojson). [lng, lat] */
+const BORRADOR=[[-79.4300929,9.0558097],[-79.4293043,9.0563342],[-79.4290468,9.0564957],[-79.4288617,9.0562759],[-79.4287142,9.0560057],[-79.4285184,9.0557038],[-79.4283242,9.0554117],[-79.4285509,9.0549859],[-79.4287525,9.0548105],[-79.4288349,9.0544986],[-79.4289663,9.0544138],[-79.4290897,9.0543264]];
 const PINES=[
   {n:'Dirección Nacional de Logística',ll:[9.05495330342497,-79.42905489146692]},
   {n:'CEDIS Panamá (recepción)',ll:[9.056028899354102,-79.42902845535703]},
   {n:'CEDIS CSS Panamá',ll:[9.054720314690131,-79.4289878879475]}];
-const CLAVE='perimetro_cedis_v1';
+const CLAVE='perimetro_cedis_v2';
 const $=id=>document.getElementById(id);
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200);};
 

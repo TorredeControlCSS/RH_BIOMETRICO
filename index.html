@@ -324,6 +324,7 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
         <button type="button" id="mInstalar" hidden>⬇ Instalar en este equipo<small>Se abre como aplicación</small></button>
         <button type="button" id="mSalir" class="solomovil">Salir<small>Cerrar la sesión en este equipo</small></button>
         <button type="button" id="mRecargar">⟳ Volver a leer los datos<small>Trae lo último publicado</small></button>
+        <a href="./mi/" target="_blank" rel="noopener">↗ Mi RH<small>App del colaborador: presencia, sus tiempos y avisos</small></a>
         <a href="./panel_anterior.html" target="_blank" rel="noopener">↗ Panel anterior<small>Discrepancias, Yarvis y herramientas de RH</small></a>
       </div>
     </div>
@@ -586,9 +587,9 @@ const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])([a-záéíóú�
 function tabs(){
   if(soloLectura())return [['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']];
   const n=nivel(),L=esLista(R.dep)?[['lis','Listas físicas']]:[];
-  if(n==='SECRETARIA')return L.concat([['res','Por resolver'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
-  if(n==='JEFE')return [['aut','Por autorizar']].concat(L,[['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
-  return [['ava','Avance del ciclo'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
+  if(n==='SECRETARIA')return L.concat([['res','Por resolver'],['pre','Presencia hoy'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
+  if(n==='JEFE')return [['aut','Por autorizar'],['pre','Presencia hoy']].concat(L,[['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
+  return [['ava','Avance del ciclo'],['pre','Presencia hoy'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
 }
 
 /* ══ Render ═════════════════════════════════════════════════════ */
@@ -602,7 +603,7 @@ function render(){
   $('fresh').hidden=!(R.ciclo===trabajo()&&atraso>7);
   $('fresh').innerHTML='<span class="lg">Las marcaciones del reloj llegan hasta el '+fds(um)+' ('+atraso+' días de atraso). Lo posterior aparecerá cuando RH cargue el reporte del reloj.</span><span class="sh">Reloj cargado hasta el '+fds(um)+' · '+atraso+' días de atraso</span>';
   // ciclos
-  const cycSel='<label class="cycsel">Ciclo <select id="selCyc">'+(R.idx.ciclos||[]).map(c=>{const vig=c.from===trabajo();
+  const cycSel=R.tab==='pre'?'':'<label class="cycsel">Ciclo <select id="selCyc">'+(R.idx.ciclos||[]).map(c=>{const vig=c.from===trabajo();
     const st=vig?(R.dep?EST[estadoDep()][1].toLowerCase():'en curso'):reabierto(c.from)?'reabierto':'cerrado';
     return '<option value="'+c.from+'"'+(c.from===R.ciclo?' selected':'')+'>'+fdl(c.from)+' – '+fdl(c.to)+' '+String(c.to).slice(0,4)+' · '+st+'</option>';}).join('')+'</select></label>';
   // pestañas
@@ -610,8 +611,8 @@ function render(){
   const nPend=R.dep?porResolver(R.dep).filter(x=>x.abierto).length:0;
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
   $('tabs').innerHTML='<div class="tabsc">'+T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
-    (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+(t[0]==='adm'&&solPend().length?'<span class="n">'+solPend().length+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
-  const V={adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
+    (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+(t[0]==='adm'&&solPend().length?'<span class="n">'+solPend().length+'</span>':'')+(t[0]==='pre'&&avisosNuevos()?'<span class="n">'+avisosNuevos()+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
+  const V={pre:vPresencia,adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=avisoCiclo()+barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
 }
@@ -632,7 +633,7 @@ function llaveCiclo(abrir){
   setTimeout(refrescarSesion,4000);
 }
 function barra(){
-  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm')return '';
+  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm'||R.tab==='pre')return '';
   const S=R.S;let sel='';
   if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')</option>').join('')+'</select>';
   else sel='<span class="fixed">'+esc(titulo(R.dep))+'</span>';
@@ -780,6 +781,72 @@ function vAutorizar(){
       (L.length?L.map(n=>'<tr><td class="m">'+fds(n.fecha)+'</td><td><b>'+esc(titulo(n.nombre))+'</b></td><td>'+esc(TIPO_TXT[n.tipo]||n.tipo)+(n.detalle&&n.detalle!==n.tipo?'<span class="wl">'+esc(n.detalle)+'</span>':'')+(n.motivo?'<span class="wl">'+esc(n.motivo)+'</span>':'')+'</td><td>'+esc(titulo(n.autor))+'<span class="wl">'+esc(n.ts)+'</span></td><td>'+(est==='ENVIADO'&&nivel()!=='SECRETARIA'?'<button class="btn warn sm" type="button" data-devolver="'+esc(n.id)+'" data-dep="'+esc(d)+'">Devolver</button>':'')+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">Sin novedades registradas: el ciclo se autoriza tal como lo marcó el reloj.</td></tr>')+
       '</tbody></table>'+(est==='ENVIADO'&&nivel()!=='SECRETARIA'?'<div class="acts"><button class="btn good" type="button" data-autorizar="'+esc(d)+'">Autorizar '+esc(titulo(d))+'</button><span class="why">Autoriza horas extra, novedades y beneficios del departamento en un solo paso.</span></div>':'')+'</div>';
   }).join('');
+}
+
+
+/* ── Presencia hoy (30-dic-2026) ───────────────────────────────────────
+   Marcas de presencia que el personal hace desde Mi RH (dentro del perímetro del CEDIS o al llegar
+   a una unidad ejecutora) y sus avisos (llegaré tarde, no podré asistir…). Complementa al biométrico,
+   que sigue siendo el registro oficial: sirve para saber quién está hoy, en tiempo real.
+   Es la única vista que lee en vivo del servidor (lo de hoy no está en los archivos publicados). */
+const avisosNuevos=()=>((R.pre&&R.pre.data&&R.pre.data.avisos)||[]).filter(a=>a.estado==='NUEVO').length;
+function preHoy(){return sello().slice(0,10);}
+async function preCargar(forzar){
+  const P=R.pre||(R.pre={fecha:preHoy(),data:null,cargando:false,ts:0,dep:''});
+  if(P.cargando||(!forzar&&P.data&&Date.now()-P.ts<60000&&P.data.fecha===P.fecha))return;
+  P.cargando=true;if(R.tab==='pre')render();
+  try{const j=await gas('v3_presencia',{pin:R.pin,fecha:P.fecha},45000);
+    if(j&&j.ok){P.data=j;P.ts=Date.now();P.err='';}else P.err=(j&&j.error)||'No se pudo leer la presencia.';}
+  catch(_){P.err='Sin conexión con el servidor.';}
+  finally{P.cargando=false;render();}
+}
+setInterval(()=>{if(R.S&&R.tab==='pre'&&!document.hidden)preCargar();},60000);
+const AV_TXT={'llegaré tarde':'Llegaré tarde','no podré asistir':'No podrá asistir','saldré antes':'Saldrá antes','cita médica':'Cita médica','pedir tiempo compensatorio':'Pide tiempo compensatorio','pedir vacaciones':'Pide vacaciones','otro':'Otro'};
+function vPresencia(){
+  const P=R.pre||(R.pre={fecha:preHoy(),data:null,cargando:false,ts:0,dep:''});
+  if(!P.data&&!P.cargando&&!P.err)preCargar();
+  const deps=(R.S.deps||[]).slice(),dep=P.dep&&deps.indexOf(P.dep)>=0?P.dep:'';
+  const D=P.data||{marcas:[],avisos:[]},M=D.marcas||[],A=(D.avisos||[]).filter(a=>!dep||a.depto===dep);
+  let h='<div class="card"><h2>Presencia del día <small>marcas desde Mi RH · complemento del biométrico</small>'+
+    '<span style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-items:center">'+
+    '<input type="date" id="preFecha" value="'+P.fecha+'" max="'+preHoy()+'" style="padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13.5px">'+
+    (deps.length>1?'<select id="preDep" style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13.5px"><option value="">Todos los departamentos</option>'+deps.map(d=>'<option value="'+esc(d)+'"'+(d===dep?' selected':'')+'>'+esc(titulo(d))+'</option>').join('')+'</select>':'')+
+    '<button class="btn ghost sm" type="button" id="preRec">'+(P.cargando?'<span class="spin"></span> Leyendo…':'↻ Actualizar')+'</button></span></h2>';
+  if(P.err&&!P.data)return h+'<div class="empty">'+esc(P.err)+'</div></div>';
+  if(!P.data)return h+'<div class="empty"><span class="spin"></span> Leyendo las marcas de hoy…</div></div>';
+  // Roster: el padrón de cada departamento visible
+  const ver=dep?[dep]:deps,porCed={},porNom={};
+  M.forEach(m=>{const k=norm(m.nombre);(porNom[k]=porNom[k]||[]).push(m);});
+  const filas=[];ver.forEach(d=>((R.S.personas||{})[d]||[]).filter(x=>x.estado!=='BAJA').forEach(x=>{const L=(porNom[norm(x.n)]||[]).slice().sort((a,b)=>a.hora.localeCompare(b.hora));filas.push({d,x,L});}));
+  const est=f=>{const ent=f.L.filter(m=>m.tipo==='ENTRADA'),sal=f.L.filter(m=>m.tipo==='SALIDA'),lle=f.L.filter(m=>m.tipo==='LLEGADA'),u=f.L.filter(m=>m.tipo!=='LLEGADA').slice(-1)[0];
+    if(!f.L.length)return 'sin';if(u&&u.tipo==='SALIDA')return 'salio';if(lle.length&&!ent.length)return 'mision';return f.L.some(m=>m.estado==='REVISAR')?'revisar':'presente';};
+  filas.forEach(f=>f.e=est(f));
+  const n=k=>filas.filter(f=>f.e===k).length,tot=filas.length,pres=n('presente')+n('revisar');
+  h+='<div class="kpis" style="padding:12px 14px 0">'+
+    '<div class="k g"><small>Presentes ahora</small><b>'+pres+'</b><span>de '+tot+' colaboradores</span></div>'+
+    '<div class="k"><small>En misión</small><b>'+n('mision')+'</b><span>llegada a una unidad ejecutora</span></div>'+
+    '<div class="k"><small>Ya salieron</small><b>'+n('salio')+'</b><span>marcaron salida</span></div>'+
+    '<div class="k'+(M.filter(m=>m.estado==='REVISAR').length?' w':'')+'"><small>Marcas por revisar</small><b>'+M.filter(m=>m.estado==='REVISAR'&&(!dep||m.depto===dep)).length+'</b><span>fuera del perímetro, GPS impreciso o enviadas tarde</span></div>'+
+    '<div class="k"><small>Sin marcar en la app</small><b>'+n('sin')+'</b><span>pueden haber marcado solo en el reloj</span></div></div>';
+  // Avisos
+  const nuevos=A.filter(a=>a.estado==='NUEVO');
+  h+='<div style="padding:12px 14px 0"><b style="font-size:13.5px;color:var(--navy)">Avisos del personal</b> <span class="muted" style="font-size:12.5px">últimos 7 días'+(nuevos.length?' · '+nuevos.length+' sin ver':'')+'</span>'+
+    (nuevos.length>1?' <button class="btn ghost sm" type="button" data-visto="'+esc(nuevos.map(a=>a.id).join(','))+'">Marcar todos como vistos</button>':'')+'</div>'+
+    (A.length?'<table><thead><tr><th>Colaborador</th><th>Aviso</th><th>Cuándo</th><th>Motivo</th><th></th></tr></thead><tbody>'+A.map(a=>'<tr'+(a.estado==='NUEVO'?' style="background:#fffbe8"':'')+'><td><b>'+esc(titulo(a.nombre))+'</b><span class="wl">'+esc(titulo(a.depto))+'</span></td><td>'+esc(AV_TXT[a.tipo]||a.tipo)+(a.foto?' <span class="tag t-cap">con foto</span>':'')+'</td>'+
+      '<td class="m">'+fds(a.fecha)+(a.hasta?' al '+fds(a.hasta):'')+(a.hora?' · '+esc(hora(a.hora)):'')+(a.horas?' · '+esc(a.horas)+' h':'')+'<span class="wl">enviado '+esc(String(a.ts||'').slice(5,16).replace('-','/'))+'</span></td><td>'+esc(a.nota||'—')+'</td>'+
+      '<td>'+(a.estado==='NUEVO'?'<button class="btn good sm" type="button" data-visto="'+esc(a.id)+'">Visto</button>':'<span class="tag t-ok">Visto</span><span class="wl">'+esc(titulo(a.visto_por||''))+'</span>')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty" style="padding:10px">Sin avisos en los últimos 7 días.</div>');
+  // Lista de personal
+  const orden={revisar:0,presente:1,mision:2,salio:3,sin:4},tag={presente:'<span class="tag t-ok">Presente</span>',revisar:'<span class="tag t-rev">Presente · revisar</span>',mision:'<span class="tag t-cap">En misión</span>',salio:'<span class="tag t-gr">Salió</span>',sin:'<span class="tag t-gr" style="opacity:.7">Sin marcar</span>'};
+  const marc=L=>L.map(m=>'<span style="white-space:nowrap">'+esc(hora(m.hora))+' '+(m.tipo==='ENTRADA'?'entrada':m.tipo==='SALIDA'?'salida':'llegó a '+esc(titulo(m.lugar)))+(m.estado==='REVISAR'?' <span class="tag t-rev" title="'+esc(m.motivo)+'">revisar</span>':'')+'</span>').join('<br>');
+  h+='<div style="padding:14px 14px 0"><b style="font-size:13.5px;color:var(--navy)">Personal</b></div><table><thead><tr><th>Colaborador</th>'+(dep?'':'<th>Departamento</th>')+'<th>Estado</th><th>Marcas de hoy</th><th>Observación</th></tr></thead><tbody>'+
+    filas.sort((a,b)=>orden[a.e]-orden[b.e]||a.x.n.localeCompare(b.x.n,'es')).map(f=>'<tr><td><b>'+esc(titulo(f.x.n))+'</b><span class="wl">'+esc(f.x.cargo||'')+'</span></td>'+(dep?'':'<td>'+esc(titulo(f.d))+'</td>')+'<td>'+tag[f.e]+'</td><td class="m">'+(marc(f.L)||'—')+'</td><td>'+esc(f.L.filter(m=>m.motivo).map(m=>m.motivo).join(' · ')||'')+'</td></tr>').join('')+'</tbody></table>'+
+    '<div class="acts" style="background:none"><span class="why">La marca desde el celular solo se acepta dentro del perímetro del CEDIS (con 30 m de tolerancia por el GPS) o al llegar a una unidad ejecutora en misión; lo demás queda «por revisar» con el motivo. El reloj biométrico sigue siendo el registro oficial. Actualizado '+esc(new Date(P.ts).toLocaleTimeString('es-PA',{hour:'numeric',minute:'2-digit'}))+'; se actualiza solo cada minuto.</span></div></div>';
+  return h;
+}
+function avisoVisto(ids){
+  const L=(R.pre&&R.pre.data&&R.pre.data.avisos)||[];
+  ids.forEach(id=>{const a=L.find(x=>x.id===id);if(a){a.estado='VISTO';a.visto_por=R.S.nombre;}});
+  encolar('v3_aviso_visto',{ids:ids.join(',')},'Aviso visto'+(ids.length>1?' ('+ids.length+')':''));render();
 }
 
 /* ── Solicitudes de cambio de una hora del reloj (Subdirección / Administración) ── */
@@ -1622,6 +1689,8 @@ document.addEventListener('click',e=>{
   if(d.te){if(e.target.closest('label.tech'))return;teMarcar(d.te,R.te.sel.indexOf(d.te)<0);return;}
   if(d.abrir){R.open[d.abrir]=R.open[d.abrir]?undefined:{};if(!R.open[d.abrir])delete R.open[d.abrir];render();return;}
   if(d.hdep!=null&&t.matches('[data-hdep]')){R.hdep=d.hdep;render();window.scrollTo(0,0);return;}
+  if(d.visto){avisoVisto(String(d.visto).split(',').filter(Boolean));return;}
+  if(t.id==='preRec'){preCargar(true);return;}
   if(d.cancelfix){delete R.open[d.cancelfix];render();return;}
   if(d.corregir){R.open[d.corregir]=R.open[d.corregir]?undefined:{entrada:d.e,salida:d.s};if(!R.open[d.corregir])delete R.open[d.corregir];render();return;}
   if(d.autorizar){autorizar(d.autorizar);return;}
@@ -1685,6 +1754,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$('dd').hidden=true;});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-fix]');if(f){e.preventDefault();guardarFix(f);}});
 document.addEventListener('change',e=>{
+  if(e.target.id==='preFecha'){R.pre.fecha=e.target.value||preHoy();R.pre.data=null;preCargar(true);return;}
+  if(e.target.id==='preDep'){R.pre.dep=e.target.value;render();return;}
   if(e.target.id==='selHdep'){R.hdep=e.target.value;render();return;}
   if(e.target.id==='selCyc'){const v=e.target.value;$('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo el ciclo…</div>';
     cargarCiclo(v).then(()=>{R.fic=null;R.tab=tabs()[0][0];render();if(cicloSes()!==R.sesCiclo)refrescarSesion();if(R.dep)precargarPersonas(R.dep).then(render);}).catch(er=>toast(er.message,5000));return;}
