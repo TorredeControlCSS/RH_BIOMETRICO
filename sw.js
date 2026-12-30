@@ -9,8 +9,9 @@ const APP = ['./', './index.html', './manifest.json', './icons/icon-192.png', '.
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(APP)).then(() => self.skipWaiting()));
 });
+// Solo se borran las copias de este panel: el dominio comparte la caché con SIGUELO y los demás tableros.
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && /^rh(v3)?-/.test(k)).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
