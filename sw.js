@@ -3,7 +3,7 @@
    · Los datos publicados (rh_*.json) se piden siempre a la red; si no hay red, se usa la
      última copia guardada.
    · Las llamadas al servidor (script.google.com) nunca se guardan: las maneja la cola. */
-const VERSION = 'rh-2026-12-29a';
+const VERSION = 'rh-2026-12-30a';
 const APP = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './favicon.ico'];
 
 self.addEventListener('install', e => {
@@ -17,7 +17,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;   // servidor y librerías: directo
-  if (/\/(mis_tiempos|panel_anterior)\.html$|\/app\.js$|\/v3\//.test(url.pathname)) return;    // otras páginas del sitio: sin tocar
+  if (/\/(mis_tiempos|panel_anterior)\.html$|\/app\.js$|\/v3\/|\/herramientas\//.test(url.pathname)) return;    // otras páginas del sitio: sin tocar
   const esDato = /\/rh_[^/]*\.json$|\/rh_persona\//.test(url.pathname);
   const clave = esDato ? url.origin + url.pathname : req;                     // sin el ?v= para la copia de respaldo
   e.respondWith(

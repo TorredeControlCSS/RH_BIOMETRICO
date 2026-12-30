@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Perímetro del CEDIS · trazado y prueba</title>
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
+<style>
+:root{--navy:#0B1F3A;--blue:#1d4f91;--gold:#ffd166;--line:#d9e0ea;--muted:#5f6b78;--ok:#1e7e34;--warn:#b7791f;--bad:#c0392b}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111a26}
+.app{display:grid;grid-template-columns:360px 1fr;height:100%}
+@media (max-width:820px){.app{grid-template-columns:1fr;grid-template-rows:auto 60vh}.lado{order:2;max-height:none}#mapa{order:1}}
+.lado{background:#f6f8fb;border-right:1px solid var(--line);overflow:auto;padding:14px 16px 24px}
+h1{font-size:17px;margin:0 0 2px;color:var(--navy)}.sub{font-size:12.5px;color:var(--muted);margin-bottom:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 13px;margin-bottom:12px}
+.card h2{font-size:13px;margin:0 0 8px;color:var(--navy);text-transform:uppercase;letter-spacing:.04em}
+ol{margin:0;padding-left:18px;font-size:13.5px;line-height:1.5}ol li{margin-bottom:5px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:8px;padding:8px 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--blue);color:#fff}.btn.ghost{border-color:var(--line);color:var(--muted)}
+.fila{display:flex;gap:8px;flex-wrap:wrap}
+.dato{display:flex;justify-content:space-between;font-size:13.5px;padding:4px 0;border-bottom:1px dashed var(--line)}.dato:last-child{border:0}.dato b{color:var(--navy)}
+input[type=range]{width:100%}
+.res{margin-top:10px;padding:10px 12px;border-radius:8px;font-size:14px;display:none}
+.res.ok{display:block;background:#e7f5ea;color:var(--ok)}.res.warn{display:block;background:#fdf3e1;color:var(--warn)}.res.bad{display:block;background:#fdecea;color:var(--bad)}
+.res small{display:block;color:#3b4652;margin-top:4px;font-size:12.5px}
+#mapa{height:100%;min-height:360px}
+.nota{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.45}
+kbd{background:#eef1f5;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:9px 16px;border-radius:20px;font-size:13.5px;opacity:0;transition:opacity .2s;z-index:9999;pointer-events:none}.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="lado">
+    <h1>Perímetro del CEDIS Panamá</h1>
+    <div class="sub">Borrador para la marca de asistencia por ubicación · DINALOG</div>
+
+    <div class="card">
+      <h2>Cómo ajustarlo</h2>
+      <ol>
+        <li>El área azul es mi <b>borrador</b>, trazado sobre la imagen satelital. Los tres pines son los que me pasaste.</li>
+        <li>Toque <b>Editar puntos</b>. Arrastre cada punto blanco hasta la cerca o el borde real del predio.</li>
+        <li>Para <b>agregar un punto</b>, arrastre uno de los puntos pequeños que aparecen en medio de cada lado. Para <b>quitar uno</b>, haga clic derecho sobre él (en el celular, manténgalo presionado).</li>
+        <li>Toque <b>Terminar edición</b>. Se guarda solo en este navegador.</li>
+        <li>Cuando le guste, toque <b>Copiar para Claude</b> y péguemelo en el chat. Con eso lo dejo fijo en la app.</li>
+      </ol>
+      <div class="fila" style="margin-top:10px">
+        <button class="btn pri" id="bEditar">Editar puntos</button>
+        <button class="btn ghost" id="bRedibujar" title="Borra el área y la dibuja desde cero, punto por punto">Dibujar desde cero</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Medidas</h2>
+      <div class="dato"><span>Área del predio</span><b id="vArea">—</b></div>
+      <div class="dato"><span>Perímetro</span><b id="vPer">—</b></div>
+      <div class="dato"><span>Puntos del contorno</span><b id="vPts">—</b></div>
+      <div style="margin-top:10px;font-size:13.5px">Tolerancia por error del GPS: <b id="vTol">30 m</b></div>
+      <input type="range" id="tol" min="0" max="80" step="5" value="30">
+      <div class="nota">La línea punteada es el área con tolerancia. Bajo techo de metal el GPS del celular pierde precisión; con 30 m alguien dentro de la nave no queda "fuera" por error. Más tolerancia es más cómodo, pero deja marcar desde más lejos.</div>
+    </div>
+
+    <div class="card">
+      <h2>Probar desde donde estoy</h2>
+      <button class="btn pri" id="bProbar">📍 Probar mi ubicación</button>
+      <div class="res" id="res"></div>
+      <div class="nota">Pruébelo con el celular en varios puntos: la oficina, el fondo de la nave, el estacionamiento y la calle de afuera. En computadora la ubicación sale por Wi-Fi o por la red y suele fallar por cientos de metros: por eso la marca será solo desde el celular.</div>
+    </div>
+
+    <div class="card">
+      <h2>Enviar</h2>
+      <div class="fila">
+        <button class="btn pri" id="bCopiar">Copiar para Claude</button>
+        <button class="btn" id="bBajar">Descargar GeoJSON</button>
+        <button class="btn ghost" id="bReset">Volver al borrador</button>
+      </div>
+      <div class="nota">El borrador mide unos 1.7 ha. Lo tracé desde tu captura de Google Maps, así que puede estar corrido 10–15 m: por eso hay que ajustarlo sobre la imagen real.</div>
+    </div>
+  </div>
+  <div id="mapa"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+<script>
+/* Borrador trazado sobre la captura satelital (escala ≈0.28 m/px, anclada al pin de DINALOG). [lng, lat] */
+const BORRADOR=[[-79.4297856,9.0559128],[-79.4292061,9.0561633],[-79.4288533,9.0563011],[-79.4286769,9.056038],[-79.4284754,9.0557374],[-79.4283242,9.0554117],[-79.4285509,9.0549859],[-79.4287525,9.0548105],[-79.4292061,9.0547103]];
+const PINES=[
+  {n:'Dirección Nacional de Logística',ll:[9.05495330342497,-79.42905489146692]},
+  {n:'CEDIS Panamá (recepción)',ll:[9.056028899354102,-79.42902845535703]},
+  {n:'CEDIS CSS Panamá',ll:[9.054720314690131,-79.4289878879475]}];
+const CLAVE='perimetro_cedis_v1';
+const $=id=>document.getElementById(id);
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200);};
+
+const mapa=L.map('mapa',{zoomControl:true}).setView([9.0555,-79.4291],18);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagen © Esri, Maxar, Earthstar Geographics'}).addTo(mapa);
+const calles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'});
+L.control.layers({'Satélite':sat,'Calles':calles},{},{position:'topright'}).addTo(mapa);
+mapa.pm.setLang('es');
+PINES.forEach(p=>L.marker(p.ll,{pmIgnore:true}).addTo(mapa).bindTooltip(p.n));
+
+let anillo=null; try{anillo=JSON.parse(localStorage.getItem(CLAVE)||'null');}catch(_){}
+let poli=null,capaTol=null,yo=null,yoCirc=null;
+function crearPoli(coords){
+  if(poli)poli.remove();
+  poli=L.polygon(coords.map(c=>[c[1],c[0]]),{color:'#1d4f91',weight:2.5,fillColor:'#4a90e2',fillOpacity:.22}).addTo(mapa);
+  poli.on('pm:edit pm:vertexadded pm:vertexremoved pm:markerdragend',cambio);
+  cambio();
+}
+function coords(){if(!poli)return [];return poli.getLatLngs()[0].map(p=>[+p.lng.toFixed(7),+p.lat.toFixed(7)]);}
+function feature(){const c=coords();if(c.length<3)return null;return turf.polygon([[...c,c[0]]],{nombre:'CEDIS Panamá · DINALOG',tolerancia_m:+$('tol').value});}
+function cambio(){
+  const f=feature();if(!f)return;
+  try{localStorage.setItem(CLAVE,JSON.stringify(coords()));}catch(_){}
+  const a=turf.area(f),p=turf.length(turf.polygonToLine(f),{units:'meters'});
+  $('vArea').textContent=(a/10000).toFixed(2)+' ha ('+Math.round(a).toLocaleString('es-PA')+' m²)';
+  $('vPer').textContent=Math.round(p).toLocaleString('es-PA')+' m';
+  $('vPts').textContent=coords().length;
+  dibujarTol();
+}
+function dibujarTol(){
+  const f=feature();if(capaTol){capaTol.remove();capaTol=null;}
+  const t=+$('tol').value;$('vTol').textContent=t+' m';
+  if(f&&t>0)capaTol=L.geoJSON(turf.buffer(f,t,{units:'meters'}),{pmIgnore:true,interactive:false,style:{color:'#ffd166',weight:2,dashArray:'6 6',fill:false}}).addTo(mapa);
+}
+crearPoli(anillo&&anillo.length>=3?anillo:BORRADOR);
+mapa.fitBounds(poli.getBounds().pad(.35));
+
+let editando=false;
+$('bEditar').onclick=()=>{editando=!editando;
+  if(editando){poli.pm.enable({allowSelfIntersection:false,removeVertexOn:'contextmenu'});$('bEditar').textContent='Terminar edición';toast('Arrastre los puntos blancos');}
+  else{poli.pm.disable();$('bEditar').textContent='Editar puntos';cambio();toast('Guardado en este navegador');}};
+$('bRedibujar').onclick=()=>{if(!confirm('¿Borrar el área y dibujarla desde cero? Toque cada esquina del predio y, para cerrar, toque el primer punto.'))return;
+  if(poli){poli.remove();poli=null;}if(capaTol){capaTol.remove();capaTol=null;}
+  mapa.pm.enableDraw('Polygon',{snappable:false,allowSelfIntersection:false,templineStyle:{color:'#1d4f91'},hintlineStyle:{color:'#1d4f91',dashArray:'5 5'}});};
+mapa.on('pm:create',e=>{const c=e.layer.getLatLngs()[0].map(p=>[p.lng,p.lat]);e.layer.remove();crearPoli(c);toast('Área creada. Puede ajustarla con Editar puntos.');});
+$('tol').oninput=dibujarTol;
+$('bReset').onclick=()=>{if(!confirm('¿Volver al borrador original? Se pierden sus ajustes.'))return;try{localStorage.removeItem(CLAVE);}catch(_){}crearPoli(BORRADOR);mapa.fitBounds(poli.getBounds().pad(.35));};
+
+function texto(){const f=feature();return JSON.stringify({type:'FeatureCollection',features:[f]});}
+$('bCopiar').onclick=async()=>{const t='Perímetro CEDIS Panamá (tolerancia '+$('tol').value+' m):\n'+texto();
+  try{await navigator.clipboard.writeText(t);toast('Copiado. Péguelo en el chat con Claude.');}
+  catch(_){prompt('Copie este texto y péguelo en el chat:',t);}};
+$('bBajar').onclick=()=>{const b=new Blob([texto()],{type:'application/geo+json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='perimetro_cedis_panama.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);};
+
+$('bProbar').onclick=()=>{
+  const r=$('res');r.className='res warn';r.innerHTML='Buscando su ubicación…<small>Si el navegador pregunta, permita el acceso a la ubicación.</small>';
+  if(!navigator.geolocation){r.className='res bad';r.textContent='Este navegador no da ubicación.';return;}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const {latitude:la,longitude:lo,accuracy:acc}=pos.coords,pt=turf.point([lo,la]),f=feature(),t=+$('tol').value;
+    if(yo){yo.remove();yoCirc.remove();}
+    yoCirc=L.circle([la,lo],{radius:acc,color:'#2b8a3e',weight:1,fillOpacity:.12,pmIgnore:true,interactive:false}).addTo(mapa);
+    yo=L.circleMarker([la,lo],{radius:7,color:'#fff',weight:2,fillColor:'#2b8a3e',fillOpacity:1,pmIgnore:true}).addTo(mapa).bindTooltip('Usted');
+    mapa.fitBounds(L.featureGroup([poli,yoCirc]).getBounds().pad(.25));
+    const dentro=turf.booleanPointInPolygon(pt,f);
+    const dist=dentro?0:turf.pointToLineDistance(pt,turf.polygonToLine(f),{units:'meters'});
+    const prec='Precisión del GPS: ±'+Math.round(acc)+' m'+(acc>50?' (mala: la marca quedaría para revisión)':acc>25?' (aceptable)':' (buena)');
+    if(dentro){r.className='res ok';r.innerHTML='✔ Está dentro del predio.<small>'+prec+'</small>';}
+    else if(dist<=t){r.className='res warn';r.innerHTML='Está a '+Math.round(dist)+' m del borde, dentro de la tolerancia: podría marcar.<small>'+prec+'</small>';}
+    else{r.className='res bad';r.innerHTML='Está fuera: a '+(dist>=1000?(dist/1000).toFixed(1)+' km':Math.round(dist)+' m')+' del borde del predio.<small>'+prec+'</small>';}
+  },err=>{r.className='res bad';r.innerHTML=(err.code===1?'No dio permiso de ubicación.':'No se pudo obtener la ubicación.')+'<small>'+(err.code===1?'Actívelo en los ajustes del navegador para este sitio y vuelva a intentar.':'Intente al aire libre o con el GPS encendido.')+'</small>';},
+  {enableHighAccuracy:true,timeout:20000,maximumAge:0});
+};
+</script>
+</body>
+</html>
