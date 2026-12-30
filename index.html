@@ -1524,7 +1524,7 @@ new MutationObserver(()=>{cancelAnimationFrame(etiquetarTablas.f);etiquetarTabla
 async function gasPost(action,body,ms){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||90000);
   try{const r=await fetch(GAS,{method:'POST',body:JSON.stringify(Object.assign({action,token:TOKEN},body||{})),signal:ctl.signal,__cola:1});return await r.json();}finally{clearTimeout(t);}}
 const LIS_DUDA=0.8;
-function lisEstado(){const L=R.lis||(R.lis={});if(L.dep!==R.dep||L.ciclo!==R.ciclo){Object.assign(L,{dep:R.dep,ciclo:R.ciclo,est:null,cargando:false,fecha:'',foto:'',res:null,filas:null,sueltas:[],leyendo:false,zoom:false});}return L;}
+function lisEstado(){const L=R.lis||(R.lis={});if(L.dep!==R.dep||L.ciclo!==R.ciclo){Object.assign(L,{dep:R.dep,ciclo:R.ciclo,est:null,cargando:false,fecha:'',foto:'',fotos:[],res:null,filas:null,sueltas:[],leyendo:false,zoom:false});}return L;}
 async function lisCargarEstado(){
   const L=lisEstado();if(L.cargando)return;L.cargando=true;
   try{const j=await gas('v3_listas',{pin:R.pin,depto:R.dep,desde:R.D.ciclo.from,hasta:lisHoy()},30000);
@@ -1551,8 +1551,8 @@ function vListas(){
   const est=L.est||{},dias=lisDias();
   // Igual que Cargar reportes: una sola zona para subir, y abajo lo que ya se registró
   let zona;
-  if(L.leyendo)zona='<div class="lisdrop on"><span class="ic"><span class="spin"></span></span><span><b>Leyendo la lista'+(L.fname?' · '+esc(L.fname):'')+'…</b><small>10 a 30 segundos. Puede seguir en otra pestaña.</small></span></div>';
-  else zona='<label class="lisdrop" id="lisDrop"><input type="file" id="lisFoto" accept="image/*" hidden><span class="ic">⇩</span><span><b>'+(L.res?'Subir otra lista':'Foto de la lista del día')+'</b><small>tóquela para elegirla o arrástrela aquí · foto de frente, con la hoja completa y la fecha visible'+(L.fecha&&!L.res?' · se guardará como '+fds(L.fecha):'')+'</small></span></label>';
+  if(L.leyendo)zona='<div class="lisdrop on"><span class="ic"><span class="spin"></span></span><span><b>Leyendo la lista'+(L.fname?' · '+esc(L.fname):'')+((L.fotos||[]).length>1?' · '+L.fotos.length+' páginas':'')+'…</b><small>10 a 30 segundos. Puede seguir en otra pestaña.</small></span></div>';
+  else zona='<label class="lisdrop" id="lisDrop"><input type="file" id="lisFoto" accept="image/*,application/pdf,.pdf" hidden><span class="ic">⇩</span><span><b>'+(L.res?'Subir otra lista':'Foto o PDF de la lista del día')+'</b><small>tóquela para elegirla o arrástrela aquí · foto de frente con la hoja completa y la fecha visible, o el PDF del escáner (si la lista ocupa 2 páginas, van en el mismo PDF)'+(L.fecha&&!L.res?' · se guardará como '+fds(L.fecha):'')+'</small></span></label>';
   let h='<div class="card"><h2>Listas físicas · '+esc(titulo(R.dep))+' <small>la lista oficial manuscrita: el sistema la lee y usted confirma contra la foto</small></h2><div style="padding:12px 14px">'+zona+
     (L.error?'<div class="banner w" style="margin:10px 0 0"><span>'+esc(L.error)+'</span></div>':'')+'</div></div>';
   if(L.res&&L.filas)h+=lisRevision(L);
@@ -1592,7 +1592,7 @@ function lisRevision(L){
   let h='<div class="card"><h2>Revisar contra la foto <label style="font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center">Fecha de la lista <input type="date" id="lisFecha" value="'+esc(L.fecha)+'" min="'+R.D.ciclo.from+'" max="'+lisHoy()+'"></label><small style="flex-basis:100%">'+L.filas.filter(r=>!r.vacia).length+' de '+L.filas.length+' personas encontradas'+(prom!=null?' · seguridad promedio de la lectura '+prom+'%':'')+' · '+(dudas?'<b style="color:var(--warn)">'+dudas+' casilla'+(dudas>1?'s':'')+' por revisar</b> (en amarillo)':'ninguna casilla dudosa')+'. El % lo estima el lector: compare siempre con la foto.</small></h2>';
   if(!j.fecha_leida)h+='<div class="banner w" style="margin:12px 14px 0"><span>No se pudo leer la fecha en la foto: escríbala arriba antes de guardar.</span></div>';
   if(otraFecha)h+='<div class="banner w" style="margin:12px 14px 0"><span>La lista dice <b>'+fds(j.fecha_leida)+'</b> y usted eligió <b>'+fds(L.fecha)+'</b>.</span><button class="btn ghost sm" type="button" id="lisUsarFecha">Usar '+fds(j.fecha_leida)+'</button></div>';
-  h+='<div class="lisrev"><div class="lisfoto'+(L.zoom?' zoom':'')+'" id="lisFotoBox"><img src="'+L.foto+'" alt="Foto de la lista"></div><div style="overflow:auto">'+
+  h+='<div class="lisrev"><div class="lisfoto'+(L.zoom?' zoom':'')+'" id="lisFotoBox">'+((L.fotos&&L.fotos.length?L.fotos:[L.foto]).map((u,i,a)=>(a.length>1?'<div style="font-size:12px;padding:4px 8px;background:#e8edf3;color:#334">Página '+(i+1)+' de '+a.length+'</div>':'')+'<img src="'+u+'" alt="Lista, página '+(i+1)+'">').join(''))+'</div><div style="overflow:auto">'+
     '<table class="lisg"><thead><tr><th>Colaborador</th><th>Entrada</th><th>Alm. salida</th><th>Alm. regreso</th><th>Salida</th><th>Novedad</th></tr></thead><tbody>'+
     L.filas.map((r,i)=>'<tr data-lisi="'+i+'" class="'+(r.vacia?'vacia':'')+'"><td><b>'+esc(titulo(r.n))+'</b>'+(r.pend||solPend(R.dep).some(o=>o.tipo==='ALTA'&&norm(o.nombre)===norm(r.n))?' <span class="tag t-rev">alta por aprobar</span>':'')+'<span class="ley">'+(r.vacia?'no aparece en la lista leída':'escrito: '+esc(r.leido)+((r.conf.nombre||1)<LIS_DUDA?' · <b style="color:var(--warn)">confirme el nombre</b>':''))+'</span></td>'+
       lisCelda(r,'e',0,r.conf.entrada)+lisCelda(r,'as',1,r.conf.almuerzo)+lisCelda(r,'ar',2,r.conf.almuerzo)+lisCelda(r,'s',3,r.conf.salida)+
@@ -1610,10 +1610,44 @@ function lisRevision(L){
   return h;
 }
 // Elegir o soltar la foto: se prepara y se lee de una vez (como en Cargar reportes)
+// PDF del escáner (30-dic-2026): cada página se convierte en imagen y se lee aparte; las páginas de un
+// mismo PDF son UNA lista (una hoja que continúa en la siguiente) y se unen en una sola revisión.
+const LIS_MAX_PAG=4;
 async function lisTomar(f){const L=lisEstado();
-  if(!/^image\//.test(f.type||'')){L.error='El archivo no es una foto (JPG o PNG).';render();return;}
-  try{L.foto=await lisFotoDe(f);L.fname=f.name||'';L.res=null;L.filas=null;L.sueltas=[];L.error='';}catch(_){L.error='No se pudo abrir la foto.';render();return;}
+  const esPdf=/pdf/i.test(f.type||'')||/\.pdf$/i.test(f.name||'');
+  if(!esPdf&&!/^image\//.test(f.type||'')){L.error='El archivo no es una foto (JPG o PNG) ni un PDF.';render();return;}
+  L.fname=f.name||'';L.res=null;L.filas=null;L.sueltas=[];L.error='';
+  try{
+    if(esPdf){L.leyendo=true;render();L.fotos=await lisPaginasPdf(f,L);}
+    else L.fotos=[await lisFotoDe(f)];
+    L.foto=L.fotos[0];
+  }catch(e){L.leyendo=false;L.fotos=[];L.foto='';L.error=e.message||'No se pudo abrir el archivo.';render();return;}
   lisLeer();}
+async function lisPaginasPdf(file,L){
+  await lib('pdfjs');const P=window.pdfjsLib;P.GlobalWorkerOptions.workerSrc=LIBS.pdfjs.replace('pdf.min.js','pdf.worker.min.js');
+  let doc;try{doc=await P.getDocument({data:await file.arrayBuffer()}).promise;}catch(_){throw new Error('No se pudo abrir el PDF. ¿Está dañado o protegido con clave?');}
+  const n=Math.min(doc.numPages,LIS_MAX_PAG),out=[];
+  if(doc.numPages>LIS_MAX_PAG)L.avisoPdf='El PDF trae '+doc.numPages+' páginas; se leyeron las primeras '+LIS_MAX_PAG+'. Escanee cada día en un PDF aparte.';else L.avisoPdf='';
+  for(let i=1;i<=n;i++){const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),k=Math.min(3,2000/Math.max(v0.width,v0.height)),vp=pg.getViewport({scale:k});
+    const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    await pg.render({canvasContext:x,viewport:vp}).promise;out.push(c.toDataURL('image/jpeg',0.85));}
+  if(!out.length)throw new Error('El PDF no tiene páginas.');
+  return out;
+}
+// Une las lecturas de varias páginas: por persona se queda con la fila más completa; las filas de la
+// página 2 se ordenan después de las de la página 1, como en el papel.
+function lisUnir(js){
+  if(js.length===1)return js[0];
+  const llen=f=>f?['entrada','alm_sal','alm_reg','salida','nov','leido'].filter(k=>f[k]).length:-1;
+  const b=Object.assign({},js[0]);
+  b.personas=js[0].personas.map(p=>{let best=null,bp=0;js.forEach((j,k)=>{const f=((j.personas||[]).find(x=>x.nombre===p.nombre)||{}).fila;if(llen(f)>llen(best)){best=f;bp=k;}});
+    return {nombre:p.nombre,fila:best?Object.assign({},best,{orden:(best.orden!=null?best.orden:500)+bp*1000}):null};});
+  b.sin_identificar=[].concat(...js.map(j=>j.sin_identificar||[]));
+  const fechas=[...new Set(js.map(j=>j.fecha_leida).filter(Boolean))];
+  b.fecha_leida=fechas[0]||'';b.fechas_distintas=fechas.length>1?fechas:null;
+  b.foto=js.map(j=>j.foto).filter(Boolean).join(',');
+  return b;
+}
 document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('#lisDrop');if(d){e.preventDefault();d.classList.add('sobre');}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('#lisDrop');if(d)d.classList.remove('sobre');});
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#lisDrop');if(!d)return;e.preventDefault();d.classList.remove('sobre');const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f)lisTomar(f);});
@@ -1625,9 +1659,15 @@ async function lisFotoDe(file){
 async function lisLeer(btn){
   const L=lisEstado();if(!L.foto){toast('Primero elija la foto de la lista.');return;}
   L.leyendo=true;L.error='';render();
-  try{const j=await gasPost('v3_lista_leer',{pin:R.pin,depto:R.dep,imagen:L.foto,mime:'image/jpeg'},120000);
-    if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo leer la lista.');
-    L.fecha=L.fecha||j.fecha_leida||'';lisArmar(j);toast('Lista leída: revise las casillas marcadas en amarillo.',4000);
+  try{const fotos=L.fotos&&L.fotos.length?L.fotos:[L.foto];
+    const js=await Promise.all(fotos.map(u=>gasPost('v3_lista_leer',{pin:R.pin,depto:R.dep,imagen:u,mime:'image/jpeg'},120000)));
+    const mal=js.findIndex(j=>!j||!j.ok);
+    if(mal>=0)throw new Error((fotos.length>1?'Página '+(mal+1)+': ':'')+((js[mal]&&js[mal].error)||'No se pudo leer la lista.'));
+    const j=lisUnir(js);
+    L.fecha=L.fecha||j.fecha_leida||'';lisArmar(j);
+    const av=[L.avisoPdf||''];if(j.fechas_distintas)av.push('Las páginas parecen de días distintos ('+j.fechas_distintas.map(fds).join(' y ')+'). Se tomó el '+fds(j.fechas_distintas[0])+'; si son dos días, súbalas en PDF separados.');
+    L.error=av.filter(Boolean).join(' ');
+    toast('Lista leída'+(fotos.length>1?' ('+fotos.length+' páginas unidas)':'')+': revise las casillas marcadas en amarillo.',4000);
   }catch(e){L.error=e.name==='AbortError'?'La lectura tardó demasiado. Vuelva a subir la foto.':(e.message||'No se pudo leer la lista.');}
   finally{L.leyendo=false;render();}
 }
@@ -1642,7 +1682,7 @@ function lisGuardar(){
   encolar('v3_lista_guardar',{depto:R.dep,fecha:L.fecha,filas:JSON.stringify(filas),foto:L.res&&L.res.foto||''},'Lista física · '+titulo(R.dep)+' '+fds(L.fecha));
   (L.est||(L.est={}))[L.fecha]={n:filas.length,quien:R.S.nombre,ts:sello()};
   filas.forEach(r=>{const g=gente(R.dep).find(p=>norm(p.n)===norm(r.n));if(g)delete R.pers[norm(g.jn||g.n)];});
-  L.res=null;L.filas=null;L.sueltas=[];L.foto='';L.fecha='';
+  L.res=null;L.filas=null;L.sueltas=[];L.foto='';L.fotos=[];L.fecha='';
   toast('Lista guardada'+(sinSal?' · '+sinSal+' sin hora de salida':'')+(L.fecha<=R.D.ciclo.to?'. Las horas se recalculan en 1 a 3 minutos.':'. Entra al cálculo cuando RH cargue el reloj de ese ciclo.'),5000);
   setTimeout(()=>{if(R.lis&&R.lis.dep===R.dep){R.lis.est=null;if(R.tab==='lis')render();}},8000);
   render();
@@ -1654,7 +1694,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.lreemp){L.fecha=t.dataset.lreemp;L.res=null;L.filas=null;render();const i=$('lisFoto');if(i)i.click();return;}
   if(t.id==='lisLeer'){lisLeer(t);return;}
   if(t.id==='lisGuardar'){lisGuardar();return;}
-  if(t.id==='lisDescartar'){if(confirm('¿Descartar la lectura? No se guarda nada.')){L.res=null;L.filas=null;L.sueltas=[];L.foto='';L.fecha='';render();}return;}
+  if(t.id==='lisDescartar'){if(confirm('¿Descartar la lectura? No se guarda nada.')){L.res=null;L.filas=null;L.sueltas=[];L.foto='';L.fotos=[];L.fecha='';L.error='';render();}return;}
   if(t.id==='lisUsarFecha'){L.fecha=L.res.fecha_leida;render();return;}
   if(t.id==='lisFotoBox'){L.zoom=!L.zoom;t.classList.toggle('zoom',L.zoom);return;}
 });
