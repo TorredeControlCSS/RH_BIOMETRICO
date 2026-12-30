@@ -323,6 +323,7 @@ function vHoy(){
     '<button class="btn ghost block" id="bMision">Estoy en misión oficial fuera de DINALOG</button></div>'+
     (L.length?'<ul class="lista" style="margin-top:8px">'+L.map(m=>'<li><span class="h">'+hora12(m.hora)+'</span><span class="x">'+(m.tipo==='ENTRADA'?'Entrada':m.tipo==='SALIDA'?'Salida':'Llegada')+' · '+esc(titulo(m.lugar||''))+(m.motivo?'<small>'+esc(m.motivo)+'</small>':'')+'</span>'+estTag(m)+'</li>').join('')+'</ul>':'<p class="muted small" style="margin:10px 0 0;text-align:center">Aún no ha marcado hoy.</p>')+
     '<p class="muted small" style="margin:10px 0 0">El reloj biométrico sigue siendo el registro oficial. Esta marca sirve para saber quién está presente hoy.</p></div>';
+  h+=tarjetaInstalar();
   h+='<div class="tiles">'+
     '<button class="tile" data-ir="txt"><small>Tiempo compensatorio</small><b>'+(v?H(v.saldo):P===undefined?'…':'—')+'</b><span>'+(v?(v.prox&&v.prox.h>0?H(v.prox.h)+' h vencen el '+fds(v.prox.f):'horas vigentes'):'horas vigentes')+'</span></button>'+
     '<button class="tile" data-ir="a18"><small>Permiso Art. 18</small><b>'+(b?b.horas_restantes+' h':P===undefined?'…':'8 h')+'</b><span>'+(b?'quedan en '+b.etiqueta:'disponibles este cuatrimestre')+'</span></button>'+
@@ -585,6 +586,8 @@ document.addEventListener('click',async e=>{
   if(d.cerrar){cerrarHoja();return;}
   if(d.ue!=null){S.llegada.sel=d.ue;const n=$('lNota')&&$('lNota').value;pintarLlegada();if(n)$('lNota').value=n;return;}
   if(t.id==='bTema'){const n=document.documentElement.dataset.tema==='oscuro'?'claro':'oscuro';temaAplicar(n);try{localStorage.setItem('mirh_tema',n);}catch(_){}render();return;}
+  if(t.id==='bInstalar'&&pedidoInstalar){pedidoInstalar.prompt();pedidoInstalar.userChoice.finally(()=>{pedidoInstalar=null;render();});return;}
+  if(t.id==='bNoInst'){LS.set('mirh_inst_no',1);render();return;}
   if(t.id==='bMarca'){iniciarMarca();return;}
   if(t.id==='bMision'){preguntarMision();return;}
   if(t.id==='bSiMision'){abrirLlegada(null);return;}
@@ -604,6 +607,20 @@ document.addEventListener('change',async e=>{
   if(e.target.id==='fFoto'&&e.target.files[0]){guardarForm();try{S.foto=await comprimir(e.target.files[0]);}catch(_){toast('No se pudo leer la foto.');}render();}
 });
 document.addEventListener('input',e=>{if(/^f(Fecha|Hasta|Hora|Desde|Horas|Nota)$/.test(e.target.id)){guardarForm();if(/^f(Fecha|Hasta|Desde|Horas)$/.test(e.target.id)){const id=e.target.id,pos=e.target.selectionStart;render();const n=$(id);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos);}catch(_){}}}}});
+
+/* ── Instalar en el teléfono ── */
+let pedidoInstalar=null;
+const instalada=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const esIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pedidoInstalar=e;if(S.ses&&S.tab==='hoy')render();});
+window.addEventListener('appinstalled',()=>{pedidoInstalar=null;LS.set('mirh_inst',1);toast('Mi RH quedó instalada en su teléfono');render();});
+function tarjetaInstalar(){
+  if(instalada()||LS.get('mirh_inst_no',0))return '';
+  const como=pedidoInstalar?'':esIOS()?'En Safari toque <b>Compartir</b> <span aria-hidden="true">⬆︎</span> y luego <b>Agregar a pantalla de inicio</b>.':'En el menú del navegador <b>⋮</b> toque <b>Instalar aplicación</b> o <b>Agregar a pantalla principal</b>.';
+  return '<div class="card" style="display:flex;gap:12px;align-items:center"><img src="../icons/icon-192.png" alt="" style="width:44px;height:44px;border-radius:10px;flex:0 0 auto">'+
+    '<div style="flex:1;min-width:0"><b style="color:var(--h)">Instale Mi RH en su teléfono</b><div class="small muted" style="margin-top:2px">'+(como||'Queda como una app, con su ícono, y abre aunque no haya señal.')+'</div></div>'+
+    '<div style="display:flex;flex-direction:column;gap:6px;flex:0 0 auto">'+(pedidoInstalar?'<button class="btn pri" id="bInstalar" style="padding:8px 12px">Instalar</button>':'')+'<button class="btn ghost" id="bNoInst" style="padding:6px 10px;font-size:12.5px">Ahora no</button></div></div>';
+}
 
 /* ── Arranque: con sesión guardada abre al instante ── */
 if(S.ses){arrancar();}else vPin();
