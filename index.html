@@ -587,9 +587,9 @@ const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])([a-záéíóú�
 function tabs(){
   if(soloLectura())return [['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']];
   const n=nivel(),L=esLista(R.dep)?[['lis','Listas físicas']]:[];
-  if(n==='SECRETARIA')return L.concat([['res','Por resolver'],['pre','Presencia hoy'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
+  if(n==='SECRETARIA')return L.concat([['emp','Empalme'],['res','Por resolver'],['pre','Presencia hoy'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
   if(n==='JEFE')return [['aut','Por autorizar'],['pre','Presencia hoy']].concat(L,[['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
-  return [['ava','Avance del ciclo'],['pre','Presencia hoy'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
+  return [['ava','Avance del ciclo'],['emp','Empalme'],['pre','Presencia hoy'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
 }
 
 /* ══ Render ═════════════════════════════════════════════════════ */
@@ -612,7 +612,7 @@ function render(){
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
   $('tabs').innerHTML='<div class="tabsc">'+T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
     (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+(t[0]==='adm'&&solPend().length?'<span class="n">'+solPend().length+'</span>':'')+(t[0]==='pre'&&avisosNuevos()?'<span class="n">'+avisosNuevos()+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
-  const V={pre:vPresencia,adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
+  const V={emp:vEmpalme,pre:vPresencia,adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=avisoCiclo()+barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
 }
@@ -784,6 +784,98 @@ function vAutorizar(){
 }
 
 
+
+/* ── Empalme (30-dic-2026) ─────────────────────────────────────────────
+   Sesión de Diego con cada secretaria para pasar lo que llevaban a mano a la herramienta, con corte al
+   15-dic-2026: por cada colaborador, el saldo anterior de tiempo compensatorio, las resoluciones y los
+   días tomados de vacaciones, los permisos del Art. 18, las incidencias justificadas y los días por resolver.
+   Todo se captura con los formularios que ya tiene la ficha; esta vista ordena el recorrido, muestra qué
+   falta y deja constancia de quién confirmó el empalme de cada persona (hoja EMPALME_V3). */
+const EMP_CORTE='2026-12-15';
+const EMP_PASOS=[['txt','Tiempo compensatorio','Registre en «Saldo anterior» las horas que la persona traía a mano hasta el corte, con la fecha de corte y de dónde salen. Luego, los usos de T.C. que ya tomó y no están en el sistema.'],
+  ['vac','Vacaciones','Registre cada resolución vigente (número, año y días otorgados) y los períodos que ya tomó.'],
+  ['a18','Art. 18','Registre los permisos del Art. 18 que ya usó: may–ago y sep–dic 2026.'],
+  ['inc','Incidencias','Registre o justifique las ausencias, licencias e incapacidades que la secretaria tenga en sus registros.'],
+  ['asi','Asistencia','Revise los días con una sola marca o sin marcas del ciclo abierto y corríjalos con la lista física.']];
+function empEstado(dep){
+  const E=R.empE||(R.empE={dep:null,L:null,cargando:false,err:'',noSrv:false});
+  if(E.dep!==dep&&!E.cargando){E.dep=dep;E.L=null;E.cargando=true;
+    gas('v3_empalmes',{pin:R.pin,depto:dep},45000).then(j=>{if(j&&j.ok){E.L=j.empalmes||[];E.noSrv=false;}else if(j&&/no soportada/i.test(j.error||'')){E.L=[];E.noSrv=true;}else{E.L=[];E.err=(j&&j.error)||'';}})
+      .catch(()=>{E.L=[];E.err='Sin conexión con el servidor.';}).finally(()=>{E.cargando=false;render();});}
+  return E;
+}
+const empDe=(E,n)=>(E.L||[]).filter(x=>norm(x.nombre)===norm(n)&&x.estado==='CONFIRMADO').slice(-1)[0]||null;
+/* Resumen de lo capturado: sale de la ficha publicada de la persona (lo mismo que verá en Mi RH) */
+function empResumen(p){
+  const P=R.pers[norm(p.jn||p.n)];if(P===undefined)return null;
+  const T=P&&P.txt,V=P&&P.vacaciones,A=P&&P.art18,I=P&&P.incidencias;
+  const v=T&&T.ok?txtVig(T):null,res=(V&&V.resoluciones)||[];
+  const a18=((A&&A.bloques)||[]).filter(b=>b.desde>='2026-05-01').reduce((s,b)=>s+(+b.horas_usadas||0),0);
+  const abiertos=porResolver(R.dep).filter(x=>x.p.n===p.n&&x.abierto).length;
+  const incJ=((I&&I.incidencias)||[]).filter(x=>!/^Biom/i.test(x.origen||'')).length;
+  return {tc:{reg:!!(T&&T.empalme_registrado),h:T?+T.empalme_horas||0:0,corte:T&&T.empalme_fecha_corte,vig:v?v.saldo:null},
+    vac:{n:res.length,disp:V&&V.ok?V.total_disponibles:null,per:(V&&V.periodos||[]).length},a18,incJ,abiertos};
+}
+function vEmpalme(){
+  if(!R.dep)return sinDep();
+  const G=gente(R.dep).filter(p=>!p.baja),E=empEstado(R.dep);
+  const cargando=G.some(p=>R.pers[norm(p.jn||p.n)]===undefined);if(cargando)precargarPersonas(R.dep).then(render);
+  const filas=G.map(p=>({p,r:empResumen(p),e:empDe(E,p.n)})),hechos=filas.filter(f=>f.e).length,pct=G.length?Math.round(100*hechos/G.length):0;
+  const ok=t=>'<span class="tag t-ok">'+t+'</span>',fal=t=>'<span class="tag t-gr">'+t+'</span>',warn=t=>'<span class="tag t-rev">'+t+'</span>';
+  let h='<div class="card"><h2>Empalme · '+esc(titulo(R.dep))+' <small>de lo manual a la herramienta · corte '+fds(EMP_CORTE)+'</small>'+
+    '<span style="margin-left:auto;display:flex;gap:8px"><button class="btn ghost sm" type="button" id="empActa"'+(cargando?' disabled':'')+'>Acta de empalme (PDF)</button></span></h2>'+
+    '<div style="padding:12px 14px 4px"><div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px"><b>'+hechos+' de '+G.length+' colaboradores con empalme confirmado</b><span class="muted">'+pct+' %</span></div>'+
+    '<div style="height:10px;border-radius:6px;background:var(--line);overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#1e7e34"></div></div></div>'+
+    (E.noSrv?'<div class="banner w" style="margin:10px 14px 0"><span>La confirmación del empalme se activa en el servidor en unos minutos. Mientras tanto puede capturar todo normalmente: lo capturado ya queda guardado.</span></div>':'')+
+    '<div class="acts" style="background:none;border-top:0"><span class="why"><b>Cómo se hace:</b> toque a cada colaborador y siga los 5 pasos con los registros de la secretaria (tiempo compensatorio, vacaciones, Art. 18, incidencias y asistencia). Al terminar, confirme el empalme. Lo que se captura aparece al instante en la app Mi RH del colaborador.</span></div>'+
+    '<table><thead><tr><th>Colaborador</th><th>T.C. saldo anterior</th><th>Vacaciones</th><th class="r">Art. 18 usado</th><th class="r">Incid. registradas</th><th class="r">Días por resolver</th><th>Empalme</th></tr></thead><tbody>'+
+    filas.map(f=>{const r=f.r;if(!r)return '<tr><td><b>'+esc(titulo(f.p.n))+'</b></td><td colspan="6" class="muted"><span class="spin"></span> leyendo su ficha…</td></tr>';
+      return '<tr class="click" data-empfic="'+esc(f.p.n)+'"><td><b>'+esc(titulo(f.p.n))+'</b><span class="wl">'+esc(f.p.cargo||'')+'</span></td>'+
+        '<td>'+(r.tc.reg?ok(legHH(r.tc.h)+' h')+'<span class="wl">corte '+fds(r.tc.corte)+'</span>':fal('Sin registrar'))+(r.tc.vig!=null?'<span class="wl">vigente hoy '+H(r.tc.vig)+' h</span>':'')+'</td>'+
+        '<td>'+(r.vac.n?ok(r.vac.n+' resolución'+(r.vac.n>1?'es':''))+'<span class="wl">'+r.vac.disp+' días disponibles</span>':fal('Sin resoluciones'))+'</td>'+
+        '<td class="r m">'+(r.a18?r.a18+' h':'—')+'</td><td class="r m">'+(r.incJ||'—')+'</td>'+
+        '<td class="r m">'+(r.abiertos?warn(r.abiertos):'<span class="tag t-ok">0</span>')+'</td>'+
+        '<td>'+(f.e?ok('Confirmado')+'<span class="wl">'+esc(titulo(f.e.autor||''))+' · '+esc(String(f.e.ts||'').slice(0,10).split('-').reverse().join('/'))+'</span>':'<button class="btn sm" type="button" data-empfic="'+esc(f.p.n)+'">Capturar</button>')+'</td></tr>';}).join('')+
+    '</tbody></table></div>';
+  return h;
+}
+/* Barra de pasos en la ficha durante el empalme */
+function empPasos(p,P){
+  const i=Math.max(0,EMP_PASOS.findIndex(x=>x[0]===R.ft)),paso=EMP_PASOS[i],E=R.empE||{},hecho=empDe(E,p.n),r=empResumen(p);
+  return '<div style="background:var(--blue-soft,#e8f0fb);border-bottom:1px solid var(--line);padding:10px 14px">'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><b style="font-size:13px;color:var(--navy);margin-right:4px">EMPALME</b>'+
+    EMP_PASOS.map((x,k)=>'<button type="button" data-ft="'+x[0]+'" class="btn sm '+(k===i?'pri':'ghost')+'" style="padding:4px 10px">'+(k+1)+'. '+x[1]+'</button>').join('')+
+    (hecho?'<span class="tag t-ok" style="margin-left:auto">Empalme confirmado · '+esc(titulo(hecho.autor||''))+'</span>':'')+'</div>'+
+    '<div style="font-size:13px">'+esc(paso[2])+'</div>'+
+    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'+(i>0?'<button class="btn ghost sm" type="button" data-ft="'+EMP_PASOS[i-1][0]+'">← Anterior</button>':'')+
+    (i<EMP_PASOS.length-1?'<button class="btn pri sm" type="button" data-ft="'+EMP_PASOS[i+1][0]+'">Siguiente: '+EMP_PASOS[i+1][1]+' →</button>':'')+
+    (!hecho?'<button class="btn good sm" type="button" id="empConf" style="margin-left:auto"'+(soloLectura()||(E.noSrv)?' disabled':'')+'>Confirmar empalme de '+esc(titulo(p.n).split(' ')[0])+'</button>':'')+'</div></div>';
+}
+function empConfirmar(){
+  const p=gente(R.dep).find(x=>x.n===R.empFic);if(!p)return;
+  const r=empResumen(p)||{tc:{},vac:{}};
+  const faltas=[!r.tc.reg?'el saldo anterior de tiempo compensatorio':'',!r.vac.n?'resoluciones de vacaciones':'',r.abiertos?r.abiertos+' día(s) por resolver':''].filter(Boolean);
+  const nota=prompt('Confirmar el empalme de '+titulo(p.n)+'.'+(faltas.length?'\n\nAún no tiene: '+faltas.join(', ')+'. Si es correcto (por ejemplo, no tiene saldo anterior), explíquelo aquí.':'')+'\n\nNota (opcional):','');
+  if(nota===null)return;
+  const E=R.empE||(R.empE={L:[]});const reg={id:uid(),nombre:p.n,depto:R.dep,estado:'CONFIRMADO',autor:R.S.nombre,ts:sello(),nota,
+    resumen:'T.C. anterior '+(r.tc.reg?legHH(r.tc.h)+' h al '+fds(r.tc.corte):'sin registrar')+' · vacaciones '+(r.vac.n||0)+' res. ('+(r.vac.disp==null?'—':r.vac.disp)+' días) · Art. 18 '+(r.a18||0)+' h · incidencias '+(r.incJ||0)+' · por resolver '+(r.abiertos||0)};
+  (E.L=E.L||[]).push(reg);
+  encolar('v3_empalme',{id:reg.id,nombre:p.n,depto:R.dep,corte:EMP_CORTE,resumen:reg.resumen,nota},'Empalme confirmado · '+titulo(p.n));
+  toast('Empalme de '+titulo(p.n)+' confirmado');R.fic=null;R.empFic=null;R.tab='emp';render();
+}
+function pdfActaEmpalme(){
+  return async()=>{const G=gente(R.dep).filter(p=>!p.baja),E=R.empE||{};
+    const {doc,y}=await pdfBase('ACTA DE EMPALME · REGISTROS DE RECURSOS HUMANOS',['DEPARTAMENTO: '+R.dep.toUpperCase()+' · CORTE AL '+fds(EMP_CORTE)]);
+    doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(40,40,40);
+    doc.text(doc.splitTextToSize('Se deja constancia de los saldos y registros que la secretaria del departamento llevaba en forma manual, trasladados al panel de Recursos Humanos de la Dirección Nacional de Logística. Desde esta fecha, el registro de tiempo compensatorio, vacaciones, permisos del Art. 18 e incidencias se lleva en el panel y cada colaborador lo consulta en la app Mi RH.',540),36,y);
+    doc.autoTable({startY:y+30,theme:'grid',head:[['N°','Colaborador','Cédula','T.C. saldo anterior','Vacaciones','Art. 18 usado','Incid. registradas','Por resolver','Empalme']],
+      body:G.map((p,i)=>{const r=empResumen(p)||{tc:{},vac:{}},e=empDe(E,p.n);return [String(i+1),titulo(p.n),p.ced||'',r.tc.reg?legHH(r.tc.h)+' h al '+fds(r.tc.corte):'Sin registrar',r.vac.n?r.vac.n+' res. · '+r.vac.disp+' d':'Sin resoluciones',r.a18?r.a18+' h':'—',String(r.incJ||'—'),String(r.abiertos||0),e?'Confirmado '+String(e.ts||'').slice(0,10).split('-').reverse().join('/'):'Pendiente'];}),
+      styles:{fontSize:7.4,cellPadding:3,lineColor:[0,0,0],lineWidth:.4,textColor:[20,20,20],valign:'middle'},headStyles:{fillColor:[238,242,247],textColor:[11,31,58],halign:'center'},columnStyles:{0:{halign:'center',cellWidth:20},1:{cellWidth:110},5:{halign:'center'},6:{halign:'center'},7:{halign:'center'}},margin:{left:36,right:36}});
+    const sec=(R.S.nivel==='SECRETARIA'?R.S.nombre:'');
+    pdfPie(doc,{prep:{n:sec?titulo(sec):'',c:'Secretaria del departamento'},vb:{n:'',c:'Jefe del departamento'}});
+    previa(doc,'ACTA_EMPALME_'+clave(R.dep)+'.pdf');};
+}
+
 /* ── Presencia hoy (30-dic-2026) ───────────────────────────────────────
    Marcas de presencia que el personal hace desde Mi RH (dentro del perímetro del CEDIS o al llegar
    a una unidad ejecutora) y sus avisos (llegaré tarde, no podré asistir…). Complementa al biométrico,
@@ -900,6 +992,7 @@ function vFicha(){
   return '<div class="card"><div class="fhead"><div><button class="btn ghost sm" type="button" id="volver">← Volver</button></div>'+
     '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>Período: '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small>'+(!soloLectura()&&!p.baja&&!apruebaP()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+'</div></div>'+
     (R.open['baja_'+clave(p.n)]?'<div style="padding:10px 14px;border-bottom:1px solid var(--line)">'+solForm('baja_'+clave(p.n),R.dep,{nombre:p.n},'BAJA')+'</div>':'')+
+    (R.empFic===p.n?empPasos(p,P):'')+
     '<div class="ft">'+ft.map(t=>'<button type="button" data-ft="'+t[0]+'" class="'+(R.ft===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+cuerpo+'</div>';
 }
 /* Pestaña Historial: lo generado y pagado en cada ciclo publicado (rh_historial.json) + totales del libro de T.C. */
@@ -1678,9 +1771,9 @@ document.addEventListener('input',e=>{if(e.target.id==='admBusca'){R.adm.q=e.tar
 document.addEventListener('change',e=>{if(e.target.id==='admDep'){R.adm.dep=e.target.value;render();}});
 document.addEventListener('click',e=>{
   if(e.target.classList&&e.target.classList.contains('techk'))return;
-  const t=e.target.closest('button,tr[data-fic],tr[data-irdep],tr[data-te]');if(!t)return;
+  const t=e.target.closest('button,tr[data-fic],tr[data-irdep],tr[data-te],tr[data-empfic]');if(!t)return;
   const d=t.dataset;
-  if(d.tab){R.tab=d.tab;R.fic=null;render();window.scrollTo({top:0});return;}
+  if(d.tab){R.tab=d.tab;R.fic=null;R.empFic=null;render();window.scrollTo({top:0});return;}
   if(d.cyc){if(d.cyc===R.ciclo&&R.tab!=='his')return;$('main').innerHTML='<div class="empty"><span class="spin"></span> Leyendo el ciclo…</div>';
     cargarCiclo(d.cyc).then(()=>{R.fic=null;R.tab=tabs()[0][0];render();if(cicloSes()!==R.sesCiclo)refrescarSesion();if(R.dep)precargarPersonas(R.dep).then(render);}).catch(er=>toast(er.message,5000));return;}
   if(d.irdep){R.dep=d.irdep;R.tab='per';R.fic=null;render();precargarPersonas(R.dep).then(render);return;}
@@ -1689,6 +1782,9 @@ document.addEventListener('click',e=>{
   if(d.te){if(e.target.closest('label.tech'))return;teMarcar(d.te,R.te.sel.indexOf(d.te)<0);return;}
   if(d.abrir){R.open[d.abrir]=R.open[d.abrir]?undefined:{};if(!R.open[d.abrir])delete R.open[d.abrir];render();return;}
   if(d.hdep!=null&&t.matches('[data-hdep]')){R.hdep=d.hdep;render();window.scrollTo(0,0);return;}
+  if(d.empfic){R.fic=d.empfic;R.empFic=d.empfic;R.ft='txt';R.tab='per';render();window.scrollTo(0,0);return;}
+  if(t.id==='empConf'){empConfirmar();return;}
+  if(t.id==='empActa'){conBoton(t,pdfActaEmpalme());return;}
   if(d.visto){avisoVisto(String(d.visto).split(',').filter(Boolean));return;}
   if(t.id==='preRec'){preCargar(true);return;}
   if(d.cancelfix){delete R.open[d.cancelfix];render();return;}
@@ -1700,7 +1796,7 @@ document.addEventListener('click',e=>{
   if(d.solic){const [fid,campo]=d.solic.split('|');const v=R.open[fid]||(R.open[fid]={});v.sol=Object.assign({},v.sol,{[campo]:1});render();const i=document.querySelector('form[data-fix="'+fid+'"] input[name="'+campo+'"]');if(i)i.focus();return;}
   if(d.quitar){cola=cola.filter(x=>x.id!==d.quitar);colaGuardar();render();return;}
   const id=t.id;
-  if(id==='volver'){R.fic=null;render();return;}
+  if(id==='volver'){const e=R.empFic;R.fic=null;R.empFic=null;if(e)R.tab='emp';render();return;}
   if(id==='bEnviar'){enviar();return;}
   if(id==='bReabrirCiclo'){llaveCiclo(true);return;}
   if(id==='bCerrarCiclo'){llaveCiclo(false);return;}
