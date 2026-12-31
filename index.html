@@ -292,6 +292,12 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
   main td[colspan]{display:block;text-align:left!important}
   main td:empty{display:none}
 }
+.dlg-fondo{position:fixed;inset:0;background:rgba(11,31,58,.45);display:flex;align-items:center;justify-content:center;z-index:10000;padding:16px}
+.dlg{background:#fff;color:#1b2430;border-radius:14px;padding:18px 20px;max-width:480px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.dlg h3{margin:0 0 8px;font-size:16px}.dlg p{margin:0 0 14px;font-size:14px;line-height:1.5}
+.dlg-in{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #c3cdd9;border-radius:8px;font:inherit;font-size:14px;margin:0 0 14px;resize:vertical;background:#fff;color:#1b2430}
+.dlg-acts{display:flex;justify-content:flex-end;gap:8px}
+[data-tema="oscuro"] .dlg{background:#16202c;color:#e8edf3}[data-tema="oscuro"] .dlg-in{background:#0f1720;color:#e8edf3;border-color:#2c3a4a}
 </style>
 </head>
 <body>
@@ -369,6 +375,24 @@ const TIPO_TXT={marca:'Corrección de marca',vacaciones:'Vacaciones',txt:'Tiempo
 /* ── Utilidades ── */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ── Diálogos propios (31-dic-2026): reemplazan los cuadros del navegador (alert/confirm/prompt),
+   que se ven distintos en cada equipo, no siguen el estilo del panel y muestran la dirección del sitio. ── */
+function dlgAbrir(o){return new Promise(res=>{
+  const f=document.createElement('div');f.className='dlg-fondo';
+  f.innerHTML='<div class="dlg" role="dialog" aria-modal="true">'+(o.titulo?'<h3>'+esc(o.titulo)+'</h3>':'')+'<p>'+esc(o.msg).replace(/\n/g,'<br>')+'</p>'+
+    (o.input?'<textarea class="dlg-in" rows="3"></textarea>':'')+'<div class="dlg-acts">'+(o.cancel===false?'':'<button type="button" class="btn ghost" data-r="0">'+esc(o.cancel||'Cancelar')+'</button>')+
+    '<button type="button" class="btn pri" data-r="1">'+esc(o.ok||'Aceptar')+'</button></div></div>';
+  document.body.appendChild(f);const inp=f.querySelector('.dlg-in');if(inp)inp.value=o.valor||'';
+  const fin=r=>{document.removeEventListener('keydown',tec,true);f.remove();res(r);};
+  const si=()=>fin(inp?inp.value:true),no=()=>fin(inp?null:false);
+  const tec=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();no();}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();e.stopPropagation();si();}};
+  document.addEventListener('keydown',tec,true);
+  f.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-r]');if(b)(b.dataset.r==='1'?si:no)();});
+  setTimeout(()=>{(inp||f.querySelector('[data-r="1"]')).focus();},30);});}
+const dlgSi=(msg,o)=>dlgAbrir(Object.assign({msg},o||{}));
+const dlgTexto=(msg,valor,o)=>dlgAbrir(Object.assign({msg,input:1,valor:valor==null?'':String(valor)},o||{}));
+const dlgAviso=msg=>{dlgAbrir({msg,cancel:false,ok:'Entendido'});};
 const norm=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const clave=n=>String(n||'').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[._-]/g,' ').replace(/\s+/g,' ').trim().replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'');
 const M=n=>Number(n||0).toLocaleString('es-PA',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -501,11 +525,11 @@ async function entrar(pin){
   }catch(e){$('lErr').textContent='Sin conexión con el servidor. Intente de nuevo.';}
   finally{$('bLogin').disabled=false;}
 }
-function salir(){
+async function salir(){
   if(window.legReiniciar)legReiniciar();
   R.te.dep='';R.te.sel=[];R.te.cods=null;R.te.seq=null;R.te.leyendo=0;
   const pend=cola.filter(x=>R.S&&x.autor===R.S.cedula&&x.st==='pend').length;
-  if(pend&&!confirm('Hay '+pend+' cambio(s) sin enviar. Quedan guardados en este equipo y se enviarán cuando vuelva a entrar. ¿Salir?'))return;
+  if(pend&&!await dlgSi('Hay '+pend+' cambio(s) sin enviar. Quedan guardados en este equipo y se enviarán cuando vuelva a entrar. ¿Salir?'))return;
   ssSet(SS_SES,null);try{Object.keys(localStorage).filter(x=>/^rh3_ses_|^rh3_ult$/.test(x)).forEach(x=>localStorage.removeItem(x));}catch(_){}location.reload();
 }
 async function refrescarSesion(){
@@ -626,10 +650,10 @@ function avisoCiclo(){
   if(r)return '<div class="banner w"><span><b>Ciclo reabierto</b> ('+per+') por '+esc(titulo(r.por||''))+(r.ts?' el '+esc(String(r.ts).slice(0,16)):'')+(r.motivo?' · '+esc(r.motivo):'')+'. Se puede corregir hasta que se vuelva a cerrar.</span>'+(ger?'<button class="btn pri sm" type="button" id="bCerrarCiclo">Volver a cerrar</button>':'')+'</div>';
   return '<div class="banner ro"><span><b>Ciclo cerrado</b> ('+per+') · solo lectura. El ciclo de trabajo es el '+fdl(trabajo())+'.'+(ger?'':' Si hay que corregir algo, la Dirección puede reabrirlo.')+'</span>'+(ger?'<button class="btn ghost sm" type="button" id="bReabrirCiclo">Reabrir este ciclo</button>':'')+'</div>';
 }
-function llaveCiclo(abrir){
+async function llaveCiclo(abrir){
   const c=R.ciclo;let motivo='';
-  if(abrir){motivo=prompt('¿Por qué se reabre el ciclo '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'? (queda en la bitácora)');if(motivo===null)return;if(!motivo.trim()){toast('Escriba el motivo.');return;}}
-  else if(!confirm('¿Volver a cerrar el ciclo '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'? Quedará en solo lectura.'))return;
+  if(abrir){motivo=await dlgTexto('¿Por qué se reabre el ciclo '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'? (queda en la bitácora)');if(motivo===null)return;if(!motivo.trim()){toast('Escriba el motivo.');return;}}
+  else if(!await dlgSi('¿Volver a cerrar el ciclo '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'? Quedará en solo lectura.'))return;
   const re=Object.assign({},R.S.reabiertos||{});if(abrir)re[c]={por:R.S.nombre,ts:sello(),motivo:motivo};else delete re[c];R.S.reabiertos=re;
   encolar('v3_ciclo_reabrir',{ciclo:c,abrir:abrir?'1':'0',motivo:motivo},(abrir?'Reabrir':'Cerrar')+' ciclo '+fds(R.D.ciclo.from));
   R.tab=tabs()[0][0];render();toast(abrir?'Ciclo reabierto: ya se puede corregir.':'Ciclo cerrado.');
@@ -1129,11 +1153,11 @@ function empPasos(p,P){
     (i<EMP_PASOS.length-1?'<button class="btn pri sm" type="button" data-ft="'+EMP_PASOS[i+1][0]+'">Siguiente: '+EMP_PASOS[i+1][1]+' →</button>':'')+
     (!hecho?'<button class="btn good sm" type="button" id="empConf" style="margin-left:auto"'+(soloLectura()||(E.noSrv)?' disabled':'')+'>Confirmar empalme de '+esc(titulo(p.n).split(' ')[0])+'</button>':'')+'</div></div>';
 }
-function empConfirmar(){
+async function empConfirmar(){
   const p=gente(R.dep).find(x=>x.n===R.empFic);if(!p)return;
   const r=empResumen(p)||{tc:{},vac:{}};
   const faltas=[!r.tc.reg?'el saldo anterior de tiempo compensatorio':'',!r.vac.n?'resoluciones de vacaciones':'',r.abiertos?r.abiertos+' día(s) por resolver':''].filter(Boolean);
-  const nota=prompt('Confirmar el empalme de '+titulo(p.n)+'.'+(faltas.length?'\n\nAún no tiene: '+faltas.join(', ')+'. Si es correcto (por ejemplo, no tiene saldo anterior), explíquelo aquí.':'')+'\n\nNota (opcional):','');
+  const nota=await dlgTexto('Confirmar el empalme de '+titulo(p.n)+'.'+(faltas.length?'\n\nAún no tiene: '+faltas.join(', ')+'. Si es correcto (por ejemplo, no tiene saldo anterior), explíquelo aquí.':'')+'\n\nNota (opcional):','');
   if(nota===null)return;
   const E=R.empE||(R.empE={L:[]});const reg={id:uid(),nombre:p.n,depto:R.dep,estado:'CONFIRMADO',autor:R.S.nombre,ts:sello(),nota,
     resumen:'T.C. anterior '+(r.tc.reg?legHH(r.tc.h)+' h al '+fds(r.tc.corte):'sin registrar')+' · vacaciones '+(r.vac.n||0)+' res. ('+(r.vac.disp==null?'—':r.vac.disp)+' días) · Art. 18 '+(r.a18||0)+' h · incidencias '+(r.incJ||0)+' · por resolver '+(r.abiertos||0)};
@@ -1231,11 +1255,11 @@ function vSolicitudes(){
   (hechas.length?'<div class="card"><h2>Resueltas recientemente</h2><table><thead><tr><th>Fecha</th><th>Colaborador</th><th>Cambio pedido</th><th>Motivo</th><th>Solicitó</th><th>Resultado</th></tr></thead><tbody>'+
    hechas.map(n=>fila(n,x=>'<span class="tag '+(x.estado==='RECHAZADA'?'t-bad':'t-ok')+'">'+(x.estado==='RECHAZADA'?'Rechazada':'Aprobada')+'</span><span class="wl">'+esc(titulo(String(x.reviso||'').split(' · ')[0]))+'</span>')).join('')+'</tbody></table></div>':'');
 }
-function resolverSolicitud(id,dec){
+async function resolverSolicitud(id,dec){
   const n=R.nov.find(x=>x.id===id);if(!n)return;
   let nota='';
-  if(dec==='APROBADA'){if(!confirm('¿Aprobar el cambio de marca de '+titulo(n.nombre)+' del '+fds(n.fecha)+'? Se aplica la corrección y se recalcula el día.'))return;}
-  else{nota=prompt('¿Por qué se rechaza? (lo verá la secretaria)');if(nota===null)return;}
+  if(dec==='APROBADA'){if(!await dlgSi('¿Aprobar el cambio de marca de '+titulo(n.nombre)+' del '+fds(n.fecha)+'? Se aplica la corrección y se recalcula el día.'))return;}
+  else{nota=await dlgTexto('¿Por qué se rechaza? (lo verá la secretaria)');if(nota===null)return;}
   n.estado=dec==='APROBADA'?'POR_AUTORIZAR':'RECHAZADA';n.resultado=dec==='APROBADA'?'aplicada · aprobó '+R.S.nombre:'rechazada';n.reviso=R.S.nombre+(nota?' · '+nota:'');
   encolar('v3_aprobar',{id:n.id,decision:dec,nota:nota},(dec==='APROBADA'?'Aprobar':'Rechazar')+' cambio de marca · '+titulo(n.nombre)+' '+fds(n.fecha));
   render();toast(dec==='APROBADA'?'Aprobada · se aplica en segundo plano':'Rechazada');
@@ -1472,20 +1496,20 @@ function vBitacora(){
 
 /* ══ Acciones del ciclo ═════════════════════════════════════════ */
 function resumenDep(){const G=gente(R.dep);return G.length+' personas · HE '+H(G.reduce((s,p)=>s+p.he,0))+' · '+B(G.reduce((s,p)=>s+p.vi,0));}
-function enviar(){
+async function enviar(){
   if(porAprobar(R.dep).length){toast('Hay solicitudes de cambio de marca sin aprobar: el ciclo no se puede enviar todavía.',5000);return;}
-  if(!confirm('¿Enviar '+titulo(R.dep)+' a autorización? Después de enviar ya no se pueden registrar novedades en este ciclo.'))return;
+  if(!await dlgSi('¿Enviar '+titulo(R.dep)+' a autorización? Después de enviar ya no se pueden registrar novedades en este ciclo.'))return;
   R.est[R.dep]=Object.assign({},R.est[R.dep],{estado:'ENVIADO',enviado_por:R.S.nombre,enviado_ts:sello()});
   encolar('v3_enviar',{ciclo:R.ciclo,depto:R.dep,resumen:resumenDep()},'Enviar '+titulo(R.dep)+' a autorización');render();toast('Enviado al jefe del departamento');
 }
-function autorizar(d){
-  if(!confirm('¿Autorizar el ciclo de '+titulo(d)+'?'))return;
+async function autorizar(d){
+  if(!await dlgSi('¿Autorizar el ciclo de '+titulo(d)+'?'))return;
   R.est[d]=Object.assign({},R.est[d],{estado:'AUTORIZADO',autorizado_por:R.S.nombre,autorizado_ts:sello()});
   R.nov.forEach(n=>{if(n.depto===d&&n.estado==='POR_AUTORIZAR')n.estado='AUTORIZADA';});
   encolar('v3_autorizar',{ciclo:R.ciclo,depto:d},'Autorizar '+titulo(d));render();toast('Ciclo autorizado');
 }
-function devolver(id,d){
-  const m=prompt('¿Por qué se devuelve? (lo verá la secretaria)');if(m===null)return;
+async function devolver(id,d){
+  const m=await dlgTexto('¿Por qué se devuelve? (lo verá la secretaria)');if(m===null)return;
   const n=R.nov.find(x=>x.id===id);if(n){n.estado='DEVUELTA';n.reviso=R.S.nombre+(m?' · '+m:'');}
   R.est[d]=Object.assign({},R.est[d],{estado:'ABIERTO'});
   encolar('v3_devolver',{ciclo:R.ciclo,id,motivo:m},'Devolver novedad de '+titulo(n?n.nombre:''));render();
@@ -1714,7 +1738,7 @@ function teFiltrar(){const q=R.te.q.toLowerCase();document.querySelectorAll('tr[
 async function generarPlanilla(btn){
   const G=gente(R.dep).filter(p=>!p.baja&&p.hp>0);
   const grupos=[];for(let i=0;i<G.length;i+=5)grupos.push(G.slice(i,i+5));
-  if(!confirm('Se generan '+grupos.length+' planilla(s) para '+G.length+' persona(s) y cada una consume un número oficial del formulario T.E. ¿Continuar?'))return;
+  if(!await dlgSi('Se generan '+grupos.length+' planilla(s) para '+G.length+' persona(s) y cada una consume un número oficial del formulario T.E. ¿Continuar?'))return;
   await conBoton(btn,async()=>{
     const plant=await tePlantilla(),cods=await teCodigos();
     const nums=[];
@@ -1893,14 +1917,14 @@ async function lisLeer(btn){
   }catch(e){L.error=e.name==='AbortError'?'La lectura tardó demasiado. Vuelva a subir la foto.':(e.message||'No se pudo leer la lista.');}
   finally{L.leyendo=false;render();}
 }
-function lisGuardar(){
+async function lisGuardar(){
   const L=lisEstado();if(!L.fecha){toast('Elija la fecha de la lista.');return;}
   if(L.fecha<R.D.ciclo.from||L.fecha>lisHoy()){toast('La fecha está fuera del período abierto ('+fds(R.D.ciclo.from)+' a hoy).');return;}
   const filas=L.filas.filter(r=>r.e||r.s||r.as||r.ar||r.nov).map(r=>({n:r.n,e:r.e,as:r.as,ar:r.ar,s:r.s,nov:r.nov,leido:r.leido}));
   if(!filas.length){toast('No hay horas ni novedades para guardar.');return;}
   const sinSal=filas.filter(r=>r.e&&!r.s).length,raras=filas.filter(r=>r.e&&r.s&&r.s<=r.e).length;
-  if(raras&&!confirm(raras+' persona(s) tienen la salida antes de la entrada. ¿Guardar así?'))return;
-  if(L.est&&L.est[L.fecha]&&!confirm('Ya hay una lista guardada del '+fds(L.fecha)+'. ¿Reemplazarla con esta?'))return;
+  if(raras&&!await dlgSi(raras+' persona(s) tienen la salida antes de la entrada. ¿Guardar así?'))return;
+  if(L.est&&L.est[L.fecha]&&!await dlgSi('Ya hay una lista guardada del '+fds(L.fecha)+'. ¿Reemplazarla con esta?'))return;
   encolar('v3_lista_guardar',{depto:R.dep,fecha:L.fecha,filas:JSON.stringify(filas),foto:L.res&&L.res.foto||''},'Lista física · '+titulo(R.dep)+' '+fds(L.fecha));
   (L.est||(L.est={}))[L.fecha]={n:filas.length,quien:R.S.nombre,ts:sello()};
   filas.forEach(r=>{const g=gente(R.dep).find(p=>norm(p.n)===norm(r.n));if(g)delete R.pers[norm(g.jn||g.n)];});
@@ -1909,14 +1933,14 @@ function lisGuardar(){
   setTimeout(()=>{if(R.lis&&R.lis.dep===R.dep){R.lis.est=null;if(R.tab==='lis')render();}},8000);
   render();
 }
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   const ok=e.target.closest('[data-lisok]');if(ok&&R.lis&&R.lis.filas){const tr=ok.closest('tr[data-lisi]'),r=R.lis.filas[+tr.dataset.lisi];(r.ok=r.ok||{})[ok.dataset.lisok]=true;render();return;}
   const t=e.target.closest('[data-lreemp],#lisLeer,#lisGuardar,#lisDescartar,#lisUsarFecha,#lisFotoBox');if(!t||!R.lis)return;
   const L=R.lis;
   if(t.dataset.lreemp){L.fecha=t.dataset.lreemp;L.res=null;L.filas=null;render();const i=$('lisFoto');if(i)i.click();return;}
   if(t.id==='lisLeer'){lisLeer(t);return;}
   if(t.id==='lisGuardar'){lisGuardar();return;}
-  if(t.id==='lisDescartar'){if(confirm('¿Descartar la lectura? No se guarda nada.')){L.res=null;L.filas=null;L.sueltas=[];L.foto='';L.fotos=[];L.fecha='';L.error='';render();}return;}
+  if(t.id==='lisDescartar'){if(await dlgSi('¿Descartar la lectura? No se guarda nada.')){L.res=null;L.filas=null;L.sueltas=[];L.foto='';L.fotos=[];L.fecha='';L.error='';render();}return;}
   if(t.id==='lisUsarFecha'){L.fecha=L.res.fecha_leida;render();return;}
   if(t.id==='lisFotoBox'){L.zoom=!L.zoom;t.classList.toggle('zoom',L.zoom);return;}
 });
@@ -2052,10 +2076,10 @@ function vAdmPersonal(){
   if(H.length)h+='<div class="card"><h2>Resueltas recientemente</h2><table><tbody>'+H.map(o=>'<tr><td><b>'+esc(titulo(o.nombre))+'</b><span class="wl">'+(o.tipo==='ALTA'?'Alta':'Baja')+' · '+esc(titulo(o.depto))+'</span></td><td>'+solEstTag(o)+'<span class="wl">'+esc(titulo(String(o.reviso||'').split(' · ')[0]))+(o.nota?' · '+esc(o.nota):'')+'</span></td></tr>').join('')+'</tbody></table></div>';
   return h;
 }
-function admResolver(f,dec){
+async function admResolver(f,dec){
   const g=n=>(f.querySelector('[name="'+n+'"]')||{}).value||'',id=f.dataset.solap,o=solP().find(x=>x.id===id);if(!o)return;
   if(dec==='APROBADA'&&o.tipo==='ALTA'&&!cedOk(g('cedula'))){toast('Revise la cédula (formato 8-123-4567).');return;}
-  if(dec==='RECHAZADA'&&!g('nota').trim()&&!confirm('¿Rechazar sin nota? Quien pidió no sabrá por qué.'))return;
+  if(dec==='RECHAZADA'&&!g('nota').trim()&&!await dlgSi('¿Rechazar sin nota? Quien pidió no sabrá por qué.'))return;
   const prm={id,decision:dec,nota:g('nota'),nombre:g('nombre'),cedula:g('cedula'),cargo:g('cargo'),num:g('num'),salario:g('salario')};
   encolar('v3_personal_resolver',prm,(dec==='APROBADA'?'Aprobar ':'Rechazar ')+(o.tipo==='ALTA'?'alta':'baja')+' de '+titulo(o.nombre));
   o.estado=dec;o.reviso=R.S.nombre;o.nota=prm.nota;
@@ -2087,7 +2111,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='topMovQ'){R.top.movQ=e.target.value;const pos=e.target.selectionStart;render();const b=$('topMovQ');if(b){b.focus();b.setSelectionRange(pos,pos);}return;}if(e.target.id==='topQ'){R.top.q=e.target.value;const pos=e.target.selectionStart;render();const b=$('topQ');if(b){b.focus();b.setSelectionRange(pos,pos);}return;}if(e.target.id==='admBusca'){R.adm.q=e.target.value;const pos=e.target.selectionStart;render();const b=$('admBusca');if(b){b.focus();b.setSelectionRange(pos,pos);}}});
 document.addEventListener('change',e=>{if(e.target.id==='admDep'){R.adm.dep=e.target.value;render();}});
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   if(e.target.classList&&e.target.classList.contains('techk'))return;
   const t=e.target.closest('button,tr[data-fic],tr[data-irdep],tr[data-te],tr[data-empfic]');if(!t)return;
   const d=t.dataset;
@@ -2118,7 +2142,7 @@ document.addEventListener('click',e=>{
     if(!anular)C.data.srv.push({tipo:'TJ',nombre:r.p.n,fecha:tt.f,motivo});
     encolar('v3_control_guardar',Object.assign({depto:C.dep,mes:C.mes,tipo:'TJ',nombre:r.p.n,fecha:tt.f,orden:tt.n},anular?{anular:'1'}:{motivo}),(anular?'TI':'TJ')+' · '+titulo(r.p.n)+' · '+fds(tt.f));
     C.sel=null;render();return;}
-  if(d.cmobs!=null){const C=R.cm,r=C.rows[+d.cmobs];if(!r)return;const v=prompt('Observación de '+titulo(r.p.n)+' para '+cmMesTxt(C.mes).toLowerCase()+' (se imprime en el formato):',r.nota||'');
+  if(d.cmobs!=null){const C=R.cm,r=C.rows[+d.cmobs];if(!r)return;const v=await dlgTexto('Observación de '+titulo(r.p.n)+' para '+cmMesTxt(C.mes).toLowerCase()+' (se imprime en el formato):',r.nota||'');
     if(v===null)return;C.data.srv=(C.data.srv||[]).filter(x=>!(x.tipo==='OBS'&&norm(x.nombre)===norm(r.p.n)));if(v.trim())C.data.srv.push({tipo:'OBS',nombre:r.p.n,motivo:v.trim()});
     encolar('v3_control_guardar',Object.assign({depto:C.dep,mes:C.mes,tipo:'OBS',nombre:r.p.n},v.trim()?{motivo:v.trim()}:{anular:'1'}),'Observación · '+titulo(r.p.n));render();return;}
   if(d.topniv){R.top.nivel=d.topniv;R.top.nuevo=false;render();return;}
@@ -2129,7 +2153,7 @@ document.addEventListener('click',e=>{
   if(t.id==='topMovX'){R.top.mov=null;render();return;}
   if(d.topnuevo){const [ced,nom]=d.topnuevo.split('|');R.top.nuevo=false;R.top.data.accesos.push({ced,nombre:nom,nivel:R.top.nivel,dep:''});toast('Ahora elija sus departamentos en su tarjeta');render();return;}
   if(d.topdel){const [ced,dep]=d.topdel.split('|');const n=topNodos(R.top).find(x=>x.ced===ced);if(n)topGuardar(ced,n.nombre,n.deps.filter(x=>x!==dep));return;}
-  if(d.topquitar){const n=topNodos(R.top).find(x=>x.ced===d.topquitar);if(n&&confirm('¿Quitarle a '+titulo(n.nombre)+' todos sus departamentos? Dejará de ver su personal en el panel.')){topGuardar(n.ced,n.nombre,[]);R.top.data.accesos=R.top.data.accesos.filter(a=>!(a.ced===n.ced&&a.nivel===R.top.nivel));render();}return;}
+  if(d.topquitar){const n=topNodos(R.top).find(x=>x.ced===d.topquitar);if(n&&await dlgSi('¿Quitarle a '+titulo(n.nombre)+' todos sus departamentos? Dejará de ver su personal en el panel.')){topGuardar(n.ced,n.nombre,[]);R.top.data.accesos=R.top.data.accesos.filter(a=>!(a.ced===n.ced&&a.nivel===R.top.nivel));render();}return;}
   if(d.empfic){R.fic=d.empfic;R.empFic=d.empfic;R.ft='txt';R.tab='per';render();window.scrollTo(0,0);return;}
   if(t.id==='empConf'){empConfirmar();return;}
   if(t.id==='empActa'){conBoton(t,pdfActaEmpalme());return;}
@@ -2164,7 +2188,7 @@ document.addEventListener('click',e=>{
   if(id==='mInstalar'){instalar();return;}
   if(id==='bRefBit'){refrescarSesion();return;}
   const p=R.fic?gente(R.dep).find(x=>x.n===R.fic):null;
-  if(id==='bTEfic'&&p){if(!confirm('Se genera la planilla T.E. de '+titulo(p.n)+' para '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+' y usa el siguiente número oficial del formulario. ¿Continuar?'))return;
+  if(id==='bTEfic'&&p){if(!await dlgSi('Se genera la planilla T.E. de '+titulo(p.n)+' para '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+' y usa el siguiente número oficial del formulario. ¿Continuar?'))return;
     // Una sola llamada al servidor: los códigos ya cargados (o, si no, el servidor usa los guardados).
     // Antes se pedían los códigos primero y eso sumaba una segunda vuelta completa al servidor (~5–10 s).
     teGenerar([p.jn||p.n],R.D.ciclo.from,R.D.ciclo.to,R.te.cods?teCodsActuales():{},t);return;}
@@ -2254,7 +2278,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
    ══════════════════════════════════════════════════════════════════ */
 var EMP_ACTUAL='', ULTIMA=null;
 window.ADMIN={activo:false,pin:''};
-function adminPin(){ if(R.pin){ window.ADMIN={activo:true,pin:R.pin}; return R.pin; } alert('Entre con su PIN para registrar o ajustar.'); return null; }
+function adminPin(){ if(R.pin){ window.ADMIN={activo:true,pin:R.pin}; return R.pin; } dlgAviso('Entre con su PIN para registrar o ajustar.'); return null; }
 function avisarPublicar(){ toast('Listo · se envía en segundo plano'); }
 function limpiarDetalle(t){ return String(t||'').replace(/\w{3}\s+\w{3}\s+\d{1,2}\s+\d{4}\s+(\d{1,2}:\d{2}):\d{2}[^·]*/g,'$1'); }
 const fFecha = ymd => { const p=String(ymd||'').split('-'); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:ymd; };
@@ -2462,7 +2486,7 @@ function txtToggleModo(){
   const M=window.__txtModo||(window.__txtModo={activo:false,habilitado:false});
   if(!M.activo){
     if(!(window.ADMIN&&window.ADMIN.activo)){
-      alert('Activa el "Modo administrativo" (arriba a la derecha) para ajustar períodos.');
+      dlgAviso('Activa el "Modo administrativo" (arriba a la derecha) para ajustar períodos.');
       return;
     }
     M.activo=true; M.habilitado=true;   // ya está autenticado por el modo admin
@@ -2508,22 +2532,22 @@ async function txtGuardarCap(ciclo,valor,inp){
       }
       // Recalcular el libro (fresco) para ver el nuevo T.C. del ciclo.
       cargarTxt(EMP_ACTUAL,true,true); avisarPublicar();
-    } else { alert((d&&d.error)||'No se pudo guardar la partición.'); }
-  }catch(e){ alert('Error de conexión.'); }
+    } else { dlgAviso((d&&d.error)||'No se pudo guardar la partición.'); }
+  }catch(e){ dlgAviso('Error de conexión.'); }
 }
 
 async function txtDeshacerAjuste(ciclo,btn){
   const pin=adminPin(); if(!pin) return;
-  if(!confirm('¿Deshacer el ajuste de este período? Volverá al valor del biométrico.')) return;
+  if(!await dlgSi('¿Deshacer el ajuste de este período? Volverá al valor del biométrico.')) return;
   const t=btn.textContent; btn.disabled=true; btn.textContent='…';
   try{
     const url=`${GAS}?action=txt_ajuste_eliminar&token=${TOKEN}`
       +`&employee=${encodeURIComponent(EMP_ACTUAL)}&ciclo=${encodeURIComponent(ciclo)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
-    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo deshacer.'); btn.disabled=false; btn.textContent=t; return; }
+    if(!d||!d.ok){ dlgAviso((d&&d.error)||'No se pudo deshacer.'); btn.disabled=false; btn.textContent=t; return; }
     if(window.__txtAjustes) delete window.__txtAjustes[ciclo];
     avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true);
-  }catch(e){ alert('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
+  }catch(e){ dlgAviso('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
 }
 async function txtGuardarAjustes(btn){
   const pin=adminPin(); if(!pin) return;
@@ -2556,7 +2580,7 @@ async function txtGuardarAjustes(btn){
       const orig=(window.__txtData && window.__txtData.movimientos || []).find(m=>m.ciclo===ciclo);
       diag+=`${(orig&&orig.periodo)||ciclo}: pantalla=${hEl.value}:${mEl?mEl.value:'?'} | original=${(orig&&orig.generado_hhmm)||'?'}\n`;
     });
-    alert(diag);
+    dlgAviso(diag);
     window.__txtModo={activo:false,habilitado:false}; window.__txtAjustes={}; txtRerender(); return;
   }
   const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
@@ -2567,18 +2591,18 @@ async function txtGuardarAjustes(btn){
         +`&tiempo=${encodeURIComponent(c.tiempo)}&origen=${encodeURIComponent(c.origen)}`
         +`&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
       const r=await fetch(url); const d=await r.json();
-      if(!d||!d.ok){ alert((d&&d.error)||'No se pudo guardar el ajuste del período '+c.ciclo); btn.disabled=false; btn.textContent=t; return; }
+      if(!d||!d.ok){ dlgAviso((d&&d.error)||'No se pudo guardar el ajuste del período '+c.ciclo); btn.disabled=false; btn.textContent=t; return; }
     }
     window.__txtAjustes={}; window.__txtModo={activo:false,habilitado:false};
     avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true);
-  }catch(e){ alert('Error de conexión al guardar.'); btn.disabled=false; btn.textContent=t; }
+  }catch(e){ dlgAviso('Error de conexión al guardar.'); btn.disabled=false; btn.textContent=t; }
 }
 async function txtRegistrarUso(btn){
   const pin=adminPin(); if(!pin) return;
   const f=document.getElementById('txt-fecha').value;
   const h=parseFloat(document.getElementById('txt-horas').value||0);
   const nota=document.getElementById('txt-nota').value||'';
-  if(!f||!h){ alert('Falta fecha u horas.'); return; }
+  if(!f||!h){ dlgAviso('Falta fecha u horas.'); return; }
   const t=btn.textContent; btn.disabled=true; btn.textContent='Registrando…';
   try{
     let url=`${GAS}?action=txt_uso_registrar&token=${TOKEN}`
@@ -2586,25 +2610,25 @@ async function txtRegistrarUso(btn){
       +`&horas=${encodeURIComponent(h)}&nota=${encodeURIComponent(nota)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     let r=await fetch(url); let d=await r.json();
     if(d&&d.sobregiro){
-      if(confirm((d.error||'Excede el saldo.')+'\n¿Registrar de todos modos?')){
+      if(await dlgSi((d.error||'Excede el saldo.')+'\n¿Registrar de todos modos?')){
         url+='&forzar=SI'; r=await fetch(url); d=await r.json();
       } else { btn.disabled=false; btn.textContent=t; return; }
     }
-    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo registrar el uso.'); btn.disabled=false; btn.textContent=t; return; }
+    if(!d||!d.ok){ dlgAviso((d&&d.error)||'No se pudo registrar el uso.'); btn.disabled=false; btn.textContent=t; return; }
     avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true);
-  }catch(e){ alert('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
+  }catch(e){ dlgAviso('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
 }
 async function txtEliminarUso(seq,btn){
   const pin=adminPin(); if(!pin) return;
-  if(!seq){ alert('Este uso no tiene identificador; elimínalo desde la hoja.'); return; }
-  if(!confirm('¿Eliminar este uso de tiempo?')) return;
+  if(!seq){ dlgAviso('Este uso no tiene identificador; elimínalo desde la hoja.'); return; }
+  if(!await dlgSi('¿Eliminar este uso de tiempo?')) return;
   try{
     const url=`${GAS}?action=txt_uso_eliminar&token=${TOKEN}`
       +`&employee=${encodeURIComponent(EMP_ACTUAL)}&seq_num=${encodeURIComponent(seq)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
-    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo eliminar.'); return; }
+    if(!d||!d.ok){ dlgAviso((d&&d.error)||'No se pudo eliminar.'); return; }
     avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true);
-  }catch(e){ alert('Error de conexión.'); }
+  }catch(e){ dlgAviso('Error de conexión.'); }
 }
 async function imprimirTxtExcel(btn){
   if(!EMP_ACTUAL) return;
@@ -2639,8 +2663,8 @@ async function txtGuardarPrevio(btn){
       `&justificacion=${encodeURIComponent(just)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
     if(d&&d.ok){ avisarPublicar(); cargarTxt(EMP_ACTUAL,false,true); }
-    else{ alert((d&&d.error)||'No se pudo guardar el saldo anterior.'); btn.disabled=false; btn.textContent=t; }
-  }catch(e){ alert('Error de conexión al guardar.'); btn.disabled=false; btn.textContent=t; }
+    else{ dlgAviso((d&&d.error)||'No se pudo guardar el saldo anterior.'); btn.disabled=false; btn.textContent=t; }
+  }catch(e){ dlgAviso('Error de conexión al guardar.'); btn.disabled=false; btn.textContent=t; }
 }
 
 async function guardarEmpalme(btn){
@@ -2649,7 +2673,7 @@ async function guardarEmpalme(btn){
   const corte=document.getElementById('emp-corte').value||'2025-09-15';
   const just=document.getElementById('emp-just').value||'';
   const pin=document.getElementById('emp-pin').value||'';
-  if(pin.length!==4){ alert('Ingresa tu PIN de 4 dígitos para autorizar.'); return; }
+  if(pin.length!==4){ dlgAviso('Ingresa tu PIN de 4 dígitos para autorizar.'); return; }
   const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
   try{
     const url=`${GAS}?action=empalme_guardar&token=${TOKEN}`+
@@ -2657,8 +2681,8 @@ async function guardarEmpalme(btn){
       `&justificacion=${encodeURIComponent(just)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
     if(d&&d.ok){ cargarTxt(EMP_ACTUAL); }
-    else{ alert((d&&d.error)||'No se pudo guardar el empalme.'); }
-  }catch(e){ alert('Error de conexión al guardar.'); }
+    else{ dlgAviso((d&&d.error)||'No se pudo guardar el empalme.'); }
+  }catch(e){ dlgAviso('Error de conexión al guardar.'); }
   btn.disabled=false; btn.textContent=t;
 }
 
@@ -2730,7 +2754,7 @@ async function registrarArt18(btn){
   const horas=document.getElementById('a18-horas').value;
   const pin=adminPin(); if(!pin) return;
   const nota=document.getElementById('a18-nota').value||'';
-  if(!fecha||!horas){ alert('Indica la fecha y las horas del permiso.'); return; }
+  if(!fecha||!horas){ dlgAviso('Indica la fecha y las horas del permiso.'); return; }
 
   const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
   try{
@@ -2739,8 +2763,8 @@ async function registrarArt18(btn){
       `&pin=${encodeURIComponent(pin)}&nota=${encodeURIComponent(nota)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
     if(d&&d.ok){ cargarArt18(EMP_ACTUAL); avisarPublicar(); }
-    else{ alert((d&&d.error)||'No se pudo registrar el permiso.'); }
-  }catch(e){ alert('Error de conexión al registrar.'); }
+    else{ dlgAviso((d&&d.error)||'No se pudo registrar el permiso.'); }
+  }catch(e){ dlgAviso('Error de conexión al registrar.'); }
   btn.disabled=false; btn.textContent=t;
 }
 
@@ -2751,8 +2775,8 @@ async function eliminarArt18(id){
               `&employee=${encodeURIComponent(EMP_ACTUAL)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
     if(d&&d.ok){ cargarArt18(EMP_ACTUAL); avisarPublicar(); }
-    else{ alert((d&&d.error)||'No se pudo eliminar.'); }
-  }catch(e){ alert('Error de conexión al eliminar.'); }
+    else{ dlgAviso((d&&d.error)||'No se pudo eliminar.'); }
+  }catch(e){ dlgAviso('Error de conexión al eliminar.'); }
 }
 
 /* ── Vacaciones: resoluciones con orden FIFO ── */
@@ -3010,8 +3034,8 @@ async function eliminarResolucion(id){
       `&id=${encodeURIComponent(id)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
     if(d&&d.ok){ cargarVacaciones(EMP_ACTUAL,true,true); avisarPublicar(); }
-    else{ alert((d&&d.error)||'No se pudo eliminar.'); }
-  }catch(e){ alert('Error de conexión.'); }
+    else{ dlgAviso((d&&d.error)||'No se pudo eliminar.'); }
+  }catch(e){ dlgAviso('Error de conexión.'); }
 }
 
 async function guardarResolucion(btn){
@@ -3021,7 +3045,7 @@ async function guardarResolucion(btn){
   const dias=document.getElementById('vr-dias').value;
   const nota=document.getElementById('vr-nota').value||'';
   const pin=adminPin(); if(!pin) return;
-  if(!num||!anio||!dias){ alert('Completa número de resolución, año y días.'); return; }
+  if(!num||!anio||!dias){ dlgAviso('Completa número de resolución, año y días.'); return; }
   const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
   try{
     const url=`${GAS}?action=vac_resolucion&token=${TOKEN}`+
@@ -3030,22 +3054,22 @@ async function guardarResolucion(btn){
       `&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
     if(d&&d.ok){ cargarVacaciones(EMP_ACTUAL,true,true); avisarPublicar(); }
-    else{ alert((d&&d.error)||'No se pudo registrar la resolución.'); }
-  }catch(e){ alert('Error de conexión.'); }
+    else{ dlgAviso((d&&d.error)||'No se pudo registrar la resolución.'); }
+  }catch(e){ dlgAviso('Error de conexión.'); }
   btn.disabled=false; btn.textContent=t;
 }
 
 async function vacDeshacerUso(id,btn){
   const pin=adminPin(); if(!pin) return;
-  if(!confirm('¿Deshacer este uso de vacaciones? Los días se devolverán a la resolución.')) return;
+  if(!await dlgSi('¿Deshacer este uso de vacaciones? Los días se devolverán a la resolución.')) return;
   const t=btn.textContent; btn.disabled=true; btn.textContent='…';
   try{
     const url=`${GAS}?action=vac_uso_eliminar&token=${TOKEN}`
       +`&employee=${encodeURIComponent(EMP_ACTUAL)}&id=${encodeURIComponent(id)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
-    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo deshacer.'); btn.disabled=false; btn.textContent=t; return; }
+    if(!d||!d.ok){ dlgAviso((d&&d.error)||'No se pudo deshacer.'); btn.disabled=false; btn.textContent=t; return; }
     avisarPublicar(); cargarVacaciones(EMP_ACTUAL,true,true);
-  }catch(e){ alert('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
+  }catch(e){ dlgAviso('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
 }
 
 async function registrarUsoVac(btn){
@@ -3055,7 +3079,7 @@ async function registrarUsoVac(btn){
   const nota=document.getElementById('vu-nota').value||'';
   const pin=adminPin(); if(!pin) return;
   const idRes=(document.getElementById('vu-res')||{}).value||'';
-  if(!desde||!hasta){ alert('Indica el período de vacaciones.'); return; }
+  if(!desde||!hasta){ dlgAviso('Indica el período de vacaciones.'); return; }
   const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
   try{
     const url=`${GAS}?action=vac_usar&token=${TOKEN}`+
@@ -3066,28 +3090,28 @@ async function registrarUsoVac(btn){
     if(d&&d.ok&&d.optimista){ toast('Registrados '+d.dias+' día(s) hábiles · se envía en segundo plano'); cargarVacaciones(EMP_ACTUAL,false,true); }
     else if(d&&d.ok){
       const det=(d.aplicado||[]).map(a=>`${a.dias} día(s) de Res. ${a.resolucion}-${a.anio}`).join(', ');
-      alert(`Registrados ${d.dias} día(s).\nDescontados así: ${det}`);
+      dlgAviso(`Registrados ${d.dias} día(s).\nDescontados así: ${det}`);
       cargarVacaciones(EMP_ACTUAL,true,true); avisarPublicar();
     }
-    else{ alert((d&&d.error)||'No se pudo registrar.'); }
-  }catch(e){ alert('Error de conexión.'); }
+    else{ dlgAviso((d&&d.error)||'No se pudo registrar.'); }
+  }catch(e){ dlgAviso('Error de conexión.'); }
   btn.disabled=false; btn.textContent=t;
 }
 
 async function incDeshacer(fecha,btn){
   const pin=adminPin(); if(!pin) return;
-  if(!confirm('¿Deshacer esta incidencia registrada?')) return;
+  if(!await dlgSi('¿Deshacer esta incidencia registrada?')) return;
   const t=btn.textContent; btn.disabled=true; btn.textContent='…';
   try{
     const url=`${GAS}?action=incidencia_eliminar&token=${TOKEN}`
       +`&employee=${encodeURIComponent(EMP_ACTUAL)}&fecha=${encodeURIComponent(fecha)}&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
     const r=await fetch(url); const d=await r.json();
-    if(!d||!d.ok){ alert((d&&d.error)||'No se pudo deshacer.'); btn.disabled=false; btn.textContent=t; return; }
+    if(!d||!d.ok){ dlgAviso((d&&d.error)||'No se pudo deshacer.'); btn.disabled=false; btn.textContent=t; return; }
     avisarPublicar();
     const desde=(ULTIMA&&ULTIMA.desde)||document.getElementById('f-desde').value;
     const hasta=(ULTIMA&&ULTIMA.hasta)||document.getElementById('f-hasta').value;
     cargarIncidencias(EMP_ACTUAL, desde, hasta);
-  }catch(e){ alert('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
+  }catch(e){ dlgAviso('Error de conexión.'); btn.disabled=false; btn.textContent=t; }
 }
 
 async function guardarIncidencia(btn){
@@ -3096,7 +3120,7 @@ async function guardarIncidencia(btn){
   const tipo=document.getElementById('ic-tipo').value;
   const nota=document.getElementById('ic-nota').value||'';
   const pin=adminPin(); if(!pin) return;
-  if(!fecha||!tipo){ alert('Indica la fecha y el tipo.'); return; }
+  if(!fecha||!tipo){ dlgAviso('Indica la fecha y el tipo.'); return; }
   const t=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
   try{
     const desde=document.getElementById('f-desde').value;
@@ -3110,8 +3134,8 @@ async function guardarIncidencia(btn){
       // Incidencias es un log histórico: la nueva aparece siempre (no depende del período).
       cargarIncidencias(EMP_ACTUAL,null,null,true,true); avisarPublicar();
     }
-    else{ alert((d&&d.error)||'No se pudo registrar la incidencia.'); }
-  }catch(e){ alert('Error de conexión.'); }
+    else{ dlgAviso((d&&d.error)||'No se pudo registrar la incidencia.'); }
+  }catch(e){ dlgAviso('Error de conexión.'); }
   btn.disabled=false; btn.textContent=t;
 }
 

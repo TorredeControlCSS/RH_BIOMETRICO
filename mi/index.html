@@ -90,6 +90,12 @@ details.cyc>summary::-webkit-details-marker{display:none}details.cyc>summary::be
 .ue.on{border-color:var(--blue);background:var(--blue-soft)}
 .spin{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:g .7s linear infinite;vertical-align:-2px}@keyframes g{to{transform:rotate(360deg)}}
 .empty{color:var(--muted);text-align:center;padding:18px 8px;font-size:14px}
+.dlg-fondo{position:fixed;inset:0;background:rgba(11,31,58,.45);display:flex;align-items:center;justify-content:center;z-index:10000;padding:16px}
+.dlg{background:#fff;color:#1b2430;border-radius:14px;padding:18px 20px;max-width:480px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.dlg h3{margin:0 0 8px;font-size:16px}.dlg p{margin:0 0 14px;font-size:14px;line-height:1.5}
+.dlg-in{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #c3cdd9;border-radius:8px;font:inherit;font-size:14px;margin:0 0 14px;resize:vertical;background:#fff;color:#1b2430}
+.dlg-acts{display:flex;justify-content:flex-end;gap:8px}
+[data-tema="oscuro"] .dlg{background:#16202c;color:#e8edf3}[data-tema="oscuro"] .dlg-in{background:#0f1720;color:#e8edf3;border-color:#2c3a4a}
 </style>
 </head>
 <body>
@@ -126,6 +132,24 @@ const $=id=>document.getElementById(id);
 function temaAplicar(t){document.documentElement.dataset.tema=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='oscuro'?'#0b1320':'#0B1F3A';}
 temaAplicar((()=>{try{return localStorage.getItem('mirh_tema')||(matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro');}catch(_){return 'claro';}})());
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ── Diálogos propios (31-dic-2026): reemplazan los cuadros del navegador (alert/confirm/prompt),
+   que se ven distintos en cada equipo, no siguen el estilo del panel y muestran la dirección del sitio. ── */
+function dlgAbrir(o){return new Promise(res=>{
+  const f=document.createElement('div');f.className='dlg-fondo';
+  f.innerHTML='<div class="dlg" role="dialog" aria-modal="true">'+(o.titulo?'<h3>'+esc(o.titulo)+'</h3>':'')+'<p>'+esc(o.msg).replace(/\n/g,'<br>')+'</p>'+
+    (o.input?'<textarea class="dlg-in" rows="3"></textarea>':'')+'<div class="dlg-acts">'+(o.cancel===false?'':'<button type="button" class="btn ghost" data-r="0">'+esc(o.cancel||'Cancelar')+'</button>')+
+    '<button type="button" class="btn pri" data-r="1">'+esc(o.ok||'Aceptar')+'</button></div></div>';
+  document.body.appendChild(f);const inp=f.querySelector('.dlg-in');if(inp)inp.value=o.valor||'';
+  const fin=r=>{document.removeEventListener('keydown',tec,true);f.remove();res(r);};
+  const si=()=>fin(inp?inp.value:true),no=()=>fin(inp?null:false);
+  const tec=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();no();}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();e.stopPropagation();si();}};
+  document.addEventListener('keydown',tec,true);
+  f.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-r]');if(b)(b.dataset.r==='1'?si:no)();});
+  setTimeout(()=>{(inp||f.querySelector('[data-r="1"]')).focus();},30);});}
+const dlgSi=(msg,o)=>dlgAbrir(Object.assign({msg},o||{}));
+const dlgTexto=(msg,valor,o)=>dlgAbrir(Object.assign({msg,input:1,valor:valor==null?'':String(valor)},o||{}));
+const dlgAviso=msg=>{dlgAbrir({msg,cancel:false,ok:'Entendido'});};
 const norm=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const clave=n=>norm(n).replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'');
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(\/-])([a-záéíóúñü])/g,(m,a,b)=>a+b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|E|En)(?= )/g,m=>m.toLowerCase()).replace(/\b(Ii|Iii|Iv|Vi|Vii)\b/g,m=>m.toUpperCase());
@@ -599,7 +623,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='bVerPdf'&&S.pdf){const u=URL.createObjectURL(S.pdf.blob),x=document.createElement('a');x.href=u;x.target='_blank';x.rel='noopener';x.download=S.pdf.nom;document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return;}
   if(t.id==='bCompPdf'&&S.pdf){navigator.share({files:[S.pdf.file],title:S.pdf.nom}).catch(()=>{});return;}
   if(t.id==='bQuitarFoto'){guardarForm();S.foto='';render();return;}
-  if(t.id==='bSalir'){if(S.cola.length&&!confirm('Hay '+S.cola.length+' envío(s) pendientes. Si sale, se envían cuando vuelva a entrar. ¿Salir?'))return;salir();return;}
+  if(t.id==='bSalir'){if(S.cola.length&&!await dlgSi('Hay '+S.cola.length+' envío(s) pendientes. Si sale, se envían cuando vuelva a entrar. ¿Salir?'))return;salir();return;}
 });
 function guardarForm(){const v=id=>{const e=$(id);return e?e.value:undefined;};['fecha','hasta','hora','desde','horas','nota'].forEach(k=>{const x=v('f'+k[0].toUpperCase()+k.slice(1));if(x!==undefined)S.form[k]=x;});}
 document.addEventListener('change',async e=>{
