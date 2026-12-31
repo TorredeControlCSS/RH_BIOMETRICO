@@ -585,11 +585,11 @@ async function arrancar(){
 const MENORES=['de','del','la','las','los','y','e','o','a','en'];
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])([a-záéíóúñü])/g,(m,a,b)=>a+b.toUpperCase()).replace(/ (\S+)/g,(m,w)=>MENORES.indexOf(w.toLowerCase())>=0?' '+w.toLowerCase():m);
 function tabs(){
-  if(soloLectura())return [['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']];
+  if(soloLectura())return [['per','Personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial']];
   const n=nivel(),L=esLista(R.dep)?[['lis','Listas físicas']]:[];
-  if(n==='SECRETARIA')return L.concat([['emp','Empalme'],['res','Por resolver'],['pre','Presencia hoy'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
-  if(n==='JEFE')return [['aut','Por autorizar'],['pre','Presencia hoy']].concat(L,[['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial']]);
-  return [['ava','Avance del ciclo'],['emp','Empalme'],['top','Topología'],['pre','Presencia hoy'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
+  if(n==='SECRETARIA')return L.concat([['emp','Empalme'],['res','Por resolver'],['pre','Presencia hoy'],['per','Mi personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial']]);
+  if(n==='JEFE')return [['aut','Por autorizar'],['pre','Presencia hoy']].concat(L,[['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial']]);
+  return [['ava','Avance del ciclo'],['emp','Empalme'],['top','Topología'],['pre','Presencia hoy'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
 }
 
 /* ══ Render ═════════════════════════════════════════════════════ */
@@ -603,7 +603,7 @@ function render(){
   $('fresh').hidden=!(R.ciclo===trabajo()&&atraso>7);
   $('fresh').innerHTML='<span class="lg">Las marcaciones del reloj llegan hasta el '+fds(um)+' ('+atraso+' días de atraso). Lo posterior aparecerá cuando RH cargue el reporte del reloj.</span><span class="sh">Reloj cargado hasta el '+fds(um)+' · '+atraso+' días de atraso</span>';
   // ciclos
-  const cycSel=R.tab==='pre'?'':'<label class="cycsel">Ciclo <select id="selCyc">'+(R.idx.ciclos||[]).map(c=>{const vig=c.from===trabajo();
+  const cycSel=(R.tab==='pre'||R.tab==='cm')?'':'<label class="cycsel">Ciclo <select id="selCyc">'+(R.idx.ciclos||[]).map(c=>{const vig=c.from===trabajo();
     const st=vig?(R.dep?EST[estadoDep()][1].toLowerCase():'en curso'):reabierto(c.from)?'reabierto':'cerrado';
     return '<option value="'+c.from+'"'+(c.from===R.ciclo?' selected':'')+'>'+fdl(c.from)+' – '+fdl(c.to)+' '+String(c.to).slice(0,4)+' · '+st+'</option>';}).join('')+'</select></label>';
   // pestañas
@@ -612,7 +612,7 @@ function render(){
   const nAut=R.nov.filter(n=>n.estado==='POR_AUTORIZAR'&&(!R.dep||n.depto===R.dep)&&estadoDep(n.depto)==='ENVIADO').length;
   $('tabs').innerHTML='<div class="tabsc">'+T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
     (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+(t[0]==='adm'&&solPend().length?'<span class="n">'+solPend().length+'</span>':'')+(t[0]==='pre'&&avisosNuevos()?'<span class="n">'+avisosNuevos()+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
-  const V={top:vTopologia,emp:vEmpalme,pre:vPresencia,adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
+  const V={cm:vControlMensual,top:vTopologia,emp:vEmpalme,pre:vPresencia,adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
   const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=avisoCiclo()+barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
 }
@@ -633,7 +633,7 @@ function llaveCiclo(abrir){
   setTimeout(refrescarSesion,4000);
 }
 function barra(){
-  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm'||R.tab==='pre'||R.tab==='top')return '';
+  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm'||R.tab==='pre'||R.tab==='top'||R.tab==='cm')return '';
   const S=R.S;let sel='';
   if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')</option>').join('')+'</select>';
   else sel='<span class="fixed">'+esc(titulo(R.dep))+'</span>';
@@ -785,6 +785,207 @@ function vAutorizar(){
 
 
 
+
+/* ── Control mensual de inasistencia y tardanzas (31-dic-2026) ─────────────────────────
+   Formato de la Dirección de Personal: una hoja por departamento y MES CALENDARIO (RIP arts. 11–12),
+   con el código de cada día. Junta el reloj (dos ciclos de pago cubren un mes), las fichas
+   (vacaciones, Art. 18, incidencias), las novedades del panel y, en los grupos de lista física, la lista.
+   Toda tardanza entra como TI; la secretaria la pasa a TJ con el motivo que aceptó el jefe, salvo
+   desde la 4.ª del mes (Art. 12). */
+const FERIADOS={'2026-01-01':'Año Nuevo','2026-01-09':'Día de los Mártires','2026-02-16':'Lunes de Carnaval','2026-02-17':'Martes de Carnaval','2026-02-18':'Miércoles de Cenizas',
+  '2026-04-03':'Viernes Santo','2026-05-01':'Día del Trabajo','2026-11-03':'Separación de Colombia','2026-11-05':'Fundación de Colón','2026-11-10':'Grito de Independencia',
+  '2026-11-28':'Independencia de España','2026-12-08':'Día de la Madre','2026-12-25':'Navidad','2027-01-01':'Año Nuevo','2027-01-09':'Día de los Mártires',
+  '2027-02-08':'Lunes de Carnaval','2027-02-09':'Martes de Carnaval','2027-02-10':'Miércoles de Cenizas','2027-03-26':'Viernes Santo','2027-05-01':'Día del Trabajo',
+  '2027-11-03':'Separación de Colombia','2027-11-05':'Fundación de Colón','2027-11-10':'Grito de Independencia','2027-11-28':'Independencia de España','2027-12-08':'Día de la Madre','2027-12-25':'Navidad'};
+const CM_ROJO={AI:'Ausencia injustificada',S:'Suspensión',TI:'Tardanza injustificada',TJ:'Tardanza justificada',CM:'Certificado de incapacidad',SC:'Enfermedad sin certificado médico'};
+const CM_AZUL={MO:'Misión oficial',P:'Permiso por artículo',PT:'Pagando tiempo',SD:'Seminario - docencia',RP:'Riesgos profesionales',D:'Duelo',TC:'Tiempo compensatorio',CA:'Constancia de asistencia',L:'Licencia',V:'Vacaciones',TE:'Tiempo extra',TA:'Tiempo adeudado'};
+const CM_SANCION=['—','Amonestación verbal en privado','Amonestación escrita con constancia al expediente','Suspensión de 2 días','Suspensión de 3 días'];
+const CM_LET=['D','L','M','M','J','V','S'];
+const CM_MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+const cmNoLab=f=>finde(f)||!!FERIADOS[f];
+const cmDow=f=>new Date(f+'T12:00:00').getDay();
+function cmMesDef(){const s=sello().slice(0,7).split('-').map(Number);let y=s[0],m=s[1]-1;if(m<1){m=12;y--;}return y+'-'+String(m).padStart(2,'0');}
+function cmDias(mes){const [y,m]=mes.split('-').map(Number),n=new Date(y,m,0).getDate();return Array.from({length:n},(_,i)=>mes+'-'+String(i+1).padStart(2,'0'));}
+function cmCiclos(mes){const [y,m]=mes.split('-').map(Number),pm=m===1?12:m-1,py=m===1?y-1:y;return [py+'-'+String(pm).padStart(2,'0')+'-16',mes+'-16'];}
+function cmRango(a,b){const o=[];for(let d=new Date(a+'T12:00:00');d<=new Date((b||a)+'T12:00:00');d.setDate(d.getDate()+1))o.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));return o;}
+const cmMesTxt=mes=>CM_MESES[+mes.slice(5,7)-1]+' '+mes.slice(0,4);
+function cmEstado(){const C=R.cm||(R.cm={mes:cmMesDef(),dep:'',data:null,cargando:false,err:'',sel:null});
+  if(C.dep!==R.dep||C.mesCargado!==C.mes){C.dep=R.dep;C.data=null;C.sel=null;C.mesCargado=C.mes;}return C;}
+async function cmCargar(){
+  const C=cmEstado();if(C.cargando||C.data||!C.dep)return;C.cargando=true;C.err='';const dep=C.dep,mes=C.mes;
+  try{
+    const ld=async from=>{if(cacheCiclo[from])return cacheCiclo[from];const c=(R.idx.ciclos||[]).find(x=>x.from===from);if(!c)return null;try{return cacheCiclo[from]=await jget(c.archivo);}catch(_){return null;}};
+    const dias=cmDias(mes),P=((R.S.personas||{})[dep]||[]).filter(p=>p.estado!=='BAJA');
+    const [D,pers,srv,lis]=await Promise.all([Promise.all(cmCiclos(mes).map(ld)),Promise.all(P.map(p=>persona(p.jn||p.n).catch(()=>null))),
+      gas('v3_control_mes',{pin:R.pin,depto:dep,mes},45000).catch(()=>null),
+      esLista(dep)?gas('v3_listas',{pin:R.pin,depto:dep,desde:dias[0],hasta:dias[dias.length-1]},45000).catch(()=>null):Promise.resolve(null)]);
+    if(C.dep!==dep||C.mes!==mes)return;
+    const Ds=D.filter(Boolean),ult=Ds.map(x=>(x.ciclo||{}).ultima_marcacion||'').sort().pop()||'';
+    C.data={D:Ds,P,pers,srv:srv&&srv.ok?srv.filas:[],noSrv:!(srv&&srv.ok)&&!(srv&&srv.error&&!/no soportada/i.test(srv.error)),srvErr:srv&&!srv.ok?srv.error:'',
+      lis:lis&&lis.ok?lis.filas:null,ult,sinCiclo:D.some(x=>!x)};
+  }catch(e){C.err=e.message||'No se pudo armar el mes.';}
+  finally{C.cargando=false;if(R.tab==='cm')render();}
+}
+/* Códigos del mes para una persona: {cod:{fecha:código}, tard:[…], obs:[[fecha,texto]], nota, sinMarcas} */
+function cmPersona(C,p,i){
+  const D=C.data,mes=C.mes,dias=cmDias(mes),k=norm(p.n),asi={},cod={},obs=[],det={};
+  D.D.forEach(X=>{const dd=X.detalle||{},key=Object.keys(dd).find(x=>norm(x)===k);if(key)(dd[key].asistencia||[]).forEach(a=>{if(String(a.fecha).slice(0,7)===mes)asi[a.fecha]=a;});});
+  // Lista física: es la marca oficial del grupo
+  const lis={},diasLista={};if(D.lis){D.lis.forEach(r=>{diasLista[r.fecha]=1;if(norm(r.nombre)===k)lis[r.fecha]=r;});}
+  const pon=(f,c,o)=>{if(!f||String(f).slice(0,7)!==mes)return;if(!cod[f]){cod[f]=c;if(o)det[f]=o;}};
+  // Novedades del panel (vigentes) y fichas
+  const NOV={vacaciones:'V',txt:'TC',art18:'P','comisión / viaje':'MO',incapacidad:'CM',licencia:'L',duelo:'D',capacitacion:'SD','ausencia injustificada':'AI'};
+  R.nov.filter(n=>norm(n.nombre)===k&&vigente(n)).forEach(n=>{let c=NOV[n.tipo];const t=[n.detalle,n.motivo].filter(Boolean).join(' · ');
+    if(n.tipo==='otro'&&/constancia/i.test(t))c='CA';if(c==='CM'&&/sin cert/i.test(t))c='SC';
+    if(n.tipo==='ausencia justificada'){cmRango(n.fecha,n.hasta).forEach(f=>{if(f.slice(0,7)===mes)obs.push([f,'Ausencia justificada'+(t?': '+t:'')]);});return;}
+    if(c)cmRango(n.fecha,n.hasta).forEach(f=>{if(!cmNoLab(f)||c==='MO')pon(f,c,c==='V'?'':t);});});
+  const pf=D.pers[i]||{};
+  ((pf.vacaciones||{}).periodos||[]).forEach(v=>cmRango(v.desde,v.hasta).forEach(f=>{if(!cmNoLab(f))pon(f,'V');}));
+  ((pf.art18||{}).bloques||[]).forEach(b=>(b.permisos||[]).forEach(x=>pon(x.fecha,'P',x.horas?'Permiso Art. 18 · '+x.horas+' h'+(x.autorizado_por?' · autorizó '+titulo(x.autorizado_por):''):'')));
+  const INC={'vacaciones':'V','en-ruta':'MO','comisión / viaje':'MO','baja médica':'CM','baja-medica':'CM','incapacidad':'CM','txt':'TC','permiso art. 18':'P','licencia':'L','duelo':'D','capacitación':'SD','capacitacion':'SD'};
+  ((pf.incidencias||{}).incidencias||[]).forEach(x=>{const t=String(x.tipo||'').toLowerCase(),dt=String(x.detalle||'');let c=INC[t];
+    if(t==='otro'&&/constancia/i.test(dt))c='CA';if(t==='ausencia'&&x.justificada&&/vacaci/i.test(dt))c='V';if(c==='CM'&&/sin cert/i.test(dt))c='SC';
+    if(c)pon(x.fecha,c,(c==='V'?'':dt));});
+  // Tardanzas: reloj, o la lista física en su grupo (entrada después de las 7:30)
+  const tard=[];let sinMarcas=true;
+  dias.forEach(f=>{
+    const a=asi[f],l=lis[f];if(a||l)sinMarcas=false;if(cmNoLab(f))return;
+    let min=0,comp=false,llega='';
+    if(D.lis&&l){const e=String(l.entrada||'').slice(0,5);if(/^\d{2}:\d{2}$/.test(e)&&e>'07:30'){min=(+e.slice(0,2)*60+ +e.slice(3))-450;llega=e;}}
+    else if(a&&+a.tardanza_min>0){min=+a.tardanza_min;comp=!!a.tardanza_compensada;llega=String(a.entrada||'').slice(0,5);}
+    if(!min)return;
+    if(cod[f]&&cod[f]!=='AI'){obs.push([f,'Llegó '+llega+' ('+min+' min) cubierto por '+(CM_AZUL[cod[f]]||CM_ROJO[cod[f]]||cod[f]).toLowerCase()]);return;}
+    tard.push({f,min,comp,llega});
+  });
+  tard.forEach((t,j)=>{t.n=j+1;const tj=(D.srv||[]).find(x=>x.tipo==='TJ'&&norm(x.nombre)===k&&x.fecha===t.f);
+    t.c=tj&&t.n<4?'TJ':'TI';t.motivo=tj?tj.motivo:'';cod[t.f]=t.c;
+    if(t.c==='TJ')obs.push([t.f,'TJ: '+t.motivo+(t.comp?' (compensada)':' (no compensada: se descuenta, Art. 11)')]);});
+  // Ausencias: día hábil hasta la última marca cargada, sin marca, sin lista y sin código
+  if(!sinMarcas)dias.forEach(f=>{if(cmNoLab(f)||cod[f]||(D.ult&&f>D.ult))return;
+    if(D.lis){if(diasLista[f]&&!lis[f])cod[f]='AI';return;}if(!asi[f])cod[f]='AI';});
+  Object.keys(det).forEach(f=>{if(det[f]&&['MO','CA','CM','SC','TC','L','D','SD'].indexOf(cod[f])>=0)obs.push([f,(CM_AZUL[cod[f]]||CM_ROJO[cod[f]])+': '+det[f]]);});
+  const nota=((D.srv||[]).find(x=>x.tipo==='OBS'&&norm(x.nombre)===k)||{}).motivo||'';
+  obs.sort((a,b)=>a[0]<b[0]?-1:1);
+  const TI=tard.filter(t=>t.c==='TI'),TJ=tard.filter(t=>t.c==='TJ');
+  return {p,cod,tard,obs,nota,sinMarcas,ti:TI.length,tj:TJ.length,ai:Object.values(cod).filter(c=>c==='AI').length,
+    desc:TI.reduce((s,t)=>s+t.min,0)+TJ.filter(t=>!t.comp).reduce((s,t)=>s+t.min,0)};
+}
+const cmObsTxt=r=>{const a=r.obs.map(o=>'Día '+(+o[0].slice(8))+': '+o[1]);if(r.sinMarcas)a.unshift('Sin marcas del reloj ni de lista en el mes: verificar');if(r.nota)a.push(r.nota);return a.map(x=>String(x).trim().replace(/[.\s]+$/,'')).filter(Boolean).join('. ')+(a.length?'.':'');};
+const cmColor=c=>CM_ROJO[c]?'#c62828':'#1f4e9e';
+function vControlMensual(){
+  const C=cmEstado();
+  const cab='<div class="card"><h2>Control mensual de inasistencia y tardanzas <small>formato de la Dirección de Personal · mes calendario · RIP arts. 11 y 12</small>'+
+    '<span style="margin-left:auto;display:flex;gap:6px;align-items:center"><label style="font-size:13px">Mes <input type="month" id="cmMes" value="'+esc(C.mes)+'" max="'+sello().slice(0,7)+'" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit"></label>'+
+    (C.data?'<button class="btn pri sm" type="button" id="cmPdf">Generar PDF</button><button class="btn ghost sm" type="button" id="cmXls">Generar Excel</button><button class="btn ghost sm" type="button" id="cmRec">↻</button>':'')+'</span></h2>';
+  if(!C.dep)return cab+'<div class="empty">Seleccione un departamento arriba.</div></div>';
+  cmCargar();
+  if(!C.data)return cab+'<div class="empty">'+(C.err?esc(C.err):'<span class="spin"></span> Armando '+esc(cmMesTxt(C.mes).toLowerCase())+'…')+'</div></div>';
+  const D=C.data,dias=cmDias(C.mes),rows=D.P.map((p,i)=>cmPersona(C,p,i));C.rows=rows;
+  const avisos=[];
+  if(D.ult&&D.ult<dias[dias.length-1])avisos.push('Las marcas del reloj llegan hasta el '+fds(D.ult)+'; los días posteriores quedan en blanco hasta que RH cargue el reloj.');
+  if(D.sinCiclo)avisos.push('Falta el archivo de uno de los ciclos de pago que cubren este mes; esos días salen sin datos del reloj.');
+  if(D.noSrv)avisos.push('No se pudieron leer las justificaciones guardadas (TJ); se muestran todas las tardanzas como TI.');
+  let h=cab+(avisos.length?'<div class="banner w" style="margin:10px 14px"><span>'+avisos.map(esc).join('<br>')+'</span></div>':'')+
+    '<div style="padding:4px 14px 8px;font-size:13px;color:var(--muted)">Toque una casilla <b style="color:#c62828">TI</b> o <b style="color:#c62828">TJ</b> para justificar o quitar la justificación. Desde la 4.ª tardanza del mes no se puede justificar (Art. 12).</div>'+
+    '<div style="overflow:auto;padding:0 14px 12px"><table class="cmt" style="border-collapse:collapse;font-size:12px;min-width:100%"><thead><tr><th rowspan="2" style="text-align:left;min-width:170px;position:sticky;left:0;background:var(--card,#fff)">Nombre</th>'+
+    dias.map(f=>'<th style="padding:2px 3px;'+(cmNoLab(f)?'background:#e3e7ee':'')+'">'+CM_LET[cmDow(f)]+'</th>').join('')+'<th rowspan="2" style="text-align:left;min-width:260px">Observaciones</th></tr><tr>'+
+    dias.map(f=>'<th style="padding:2px 3px;font-weight:600;'+(cmNoLab(f)?'background:#e3e7ee':'')+'" title="'+esc(FERIADOS[f]||'')+'">'+(+f.slice(8))+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map((r,i)=>'<tr><td style="position:sticky;left:0;background:var(--card,#fff);padding:4px 6px;border-top:1px solid var(--line)"><b>'+(i+1)+'.</b> '+esc(titulo(r.p.n))+'</td>'+
+      dias.map(f=>{const c=r.cod[f]||'',t=r.tard.find(x=>x.f===f),sel=C.sel&&C.sel.i===i&&C.sel.f===f;
+        return '<td style="text-align:center;padding:3px 2px;border-top:1px solid var(--line);border-left:1px solid #eef1f5;'+(cmNoLab(f)?'background:#e3e7ee;':'')+(sel?'outline:2px solid #f0a500;':'')+'">'+
+          (t?'<button type="button" data-cmt="'+i+'|'+f+'" title="'+esc(t.llega+' · '+t.min+' min · '+t.n+'.ª del mes')+'" style="border:0;background:none;cursor:pointer;font:inherit;font-weight:700;color:'+cmColor(c)+';padding:0">'+c+'</button>':
+           c?'<b style="color:'+cmColor(c)+'">'+c+'</b>':'')+'</td>';}).join('')+
+      '<td style="padding:4px 6px;border-top:1px solid var(--line);font-size:11.5px">'+esc(cmObsTxt(r))+' <button type="button" class="btn ghost sm" data-cmobs="'+i+'" style="padding:1px 6px">✎</button></td></tr>').join('')+'</tbody></table></div>';
+  // Panel de la tardanza elegida
+  if(C.sel){const r=rows[C.sel.i],t=r&&r.tard.find(x=>x.f===C.sel.f);
+    if(t)h+='<div class="banner '+(t.n>=4?'b':'w')+'" style="margin:0 14px 12px;display:block"><b>'+esc(titulo(r.p.n))+' · '+fds(t.f)+'</b> · llegó '+esc(t.llega)+' ('+t.min+' min tarde) · '+t.n+'.ª tardanza del mes · '+(t.comp?'compensada al final de la jornada':'no compensada')+
+      (t.n>=4?'<div style="margin-top:6px">Es la '+t.n+'.ª tardanza del mes: <b>el Art. 12 del RIP no permite justificarla</b>. Queda TI y va al reporte mensual a Personal.</div>':
+       '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="cmMotivo" placeholder="Motivo que aceptó el jefe (caso fortuito o fuerza mayor general)" value="'+esc(t.motivo||'')+'" style="flex:1;min-width:260px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit">'+
+       '<button class="btn pri sm" type="button" id="cmTJ">Justificar (TJ)</button>'+(t.c==='TJ'?'<button class="btn ghost sm" type="button" id="cmTI">Quitar justificación (TI)</button>':'')+'<button class="btn ghost sm" type="button" id="cmCerrar">Cerrar</button></div>'+
+       (t.comp?'':'<div style="margin-top:6px;font-size:12.5px">Aunque se justifique, si no la compensó al final de la jornada se descuenta (Art. 11).</div>'))+'</div>';}
+  // Resumen RIP
+  h+='<div style="padding:0 14px 14px"><b style="color:var(--navy);font-size:13.5px">Resumen del mes según el RIP</b><table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px"><thead><tr><th style="text-align:left">Colaborador</th><th>TI</th><th>TJ</th><th>AI</th><th>Minutos a descontar</th><th style="text-align:left">Sanción por tardanzas (primera vez)</th></tr></thead><tbody>'+
+    rows.filter(r=>r.ti||r.tj||r.ai).map(r=>'<tr><td style="padding:3px 6px;border-top:1px solid var(--line)">'+esc(titulo(r.p.n))+'</td><td style="text-align:center;border-top:1px solid var(--line);color:#c62828;font-weight:700">'+(r.ti||'')+'</td><td style="text-align:center;border-top:1px solid var(--line)">'+(r.tj||'')+'</td><td style="text-align:center;border-top:1px solid var(--line)">'+(r.ai||'')+'</td><td style="text-align:center;border-top:1px solid var(--line)">'+(r.desc||'')+'</td><td style="padding:3px 6px;border-top:1px solid var(--line)">'+CM_SANCION[Math.min(r.ti,4)]+'</td></tr>').join('')+
+    '</tbody></table><div style="font-size:12px;color:var(--muted);margin-top:6px">Si la persona ya fue sancionada por tardanzas en los últimos 3 años, aplica la escala de reincidencia (suspensión de 3 o 5 días, o destitución): eso lo decide la jefatura con el expediente.</div></div>'+
+    '<div style="padding:0 14px 14px;display:flex;flex-wrap:wrap;gap:6px;font-size:11.5px">'+Object.entries(CM_ROJO).map(([c,t])=>'<span class="tag" style="color:#c62828">'+c+' · '+t+'</span>').join('')+Object.entries(CM_AZUL).map(([c,t])=>'<span class="tag" style="color:#1f4e9e">'+c+' · '+t+'</span>').join('')+'</div></div>';
+  return h;
+}
+function cmFirmas(){const F=firmasJefe();return {aut:F.vb,ela:F.prep};}
+function cmDepTxt(dep){const d=titulo(dep).toUpperCase();return /^(DEPARTAMENTO|DIRECCI|ALMAC|CENTRO|TORRE|UNIDAD)/.test(d)?d:'DEPARTAMENTO DE '+d;}
+async function cmPdf(){
+  const C=R.cm,rows=C.rows,dias=cmDias(C.mes),F=cmFirmas();
+  await lib('pdf');await lib('at');const lg=await logo();
+  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'letter'}),W=792;
+  const enc=()=>{if(lg)doc.addImage('data:image/png;base64,'+lg,'PNG',36,22,40,40);doc.setTextColor(20,20,20);doc.setFont('helvetica','bold');doc.setFontSize(10);
+    doc.text('CAJA DE SEGURO SOCIAL',W/2,32,{align:'center'});doc.text('DIRECCIÓN DE PERSONAL',W/2,44,{align:'center'});doc.text('CONTROL MENSUAL DE INASISTENCIA Y TARDANZAS',W/2,56,{align:'center'});
+    doc.setFontSize(8.5);doc.setFont('helvetica','bolditalic');doc.text('MES: '+cmMesTxt(C.mes),36,78);doc.setFont('helvetica','normal');doc.text('UNIDAD EJECUTORA: DIRECCIÓN NACIONAL DE LOGÍSTICA / CEDIS - PANAMÁ',36,90);
+    doc.setFont('helvetica','bold');doc.text(cmDepTxt(C.dep),W-36,78,{align:'right'});};
+  enc();
+  const head=[[{content:'',rowSpan:2},{content:'NOMBRE',rowSpan:2,styles:{valign:'middle'}}].concat(dias.map(f=>CM_LET[cmDow(f)]),[{content:'OBSERVACIONES',rowSpan:2,styles:{valign:'middle'}}]),dias.map(f=>String(+f.slice(8)))];
+  const body=rows.map((r,i)=>[String(i+1),titulo(r.p.n)].concat(dias.map(f=>r.cod[f]||''),[cmObsTxt(r)]));
+  const dw=(W-72-14-110-170)/dias.length,cs={0:{cellWidth:14,halign:'center'},1:{cellWidth:110}};dias.forEach((f,j)=>cs[j+2]={cellWidth:dw,halign:'center'});cs[dias.length+2]={cellWidth:170,fontSize:6};
+  doc.autoTable({startY:98,head,body,theme:'grid',margin:{left:36,right:36,top:98},styles:{fontSize:6.8,cellPadding:1.6,lineColor:[90,90,90],lineWidth:.4,textColor:[20,20,20],valign:'middle'},
+    headStyles:{fillColor:[255,255,255],textColor:[20,20,20],fontStyle:'bold',halign:'center',fontSize:6.8},columnStyles:cs,
+    didParseCell:d=>{const j=d.column.index-2;if(j>=0&&j<dias.length){if(cmNoLab(dias[j]))d.cell.styles.fillColor=[205,212,224];
+      if(d.section==='body'){const c=d.cell.raw;if(c){d.cell.styles.fontStyle='bold';d.cell.styles.textColor=CM_ROJO[c]?[198,40,40]:[31,78,158];}}}},
+    didDrawPage:()=>{if(doc.getNumberOfPages()>1&&doc.internal.getCurrentPageInfo().pageNumber>1)enc();}});
+  let y=doc.lastAutoTable.finalY+10;if(y>470){doc.addPage();enc();y=104;}
+  const roj=Object.entries(CM_ROJO),azu=Object.entries(CM_AZUL),filas=Math.max(Math.ceil(roj.length/2),Math.ceil(azu.length/3));
+  doc.autoTable({startY:y,margin:{left:36},tableWidth:250,theme:'grid',head:[[{content:'INSTRUCTIVO EN TINTA ROJA',colSpan:4,styles:{halign:'center',textColor:[198,40,40]}}]],
+    body:Array.from({length:Math.ceil(roj.length/2)},(_,k)=>[roj[k*2],roj[k*2+1]].flatMap(e=>e?[e[1].toUpperCase(),e[0]]:['',''])),styles:{fontSize:6,cellPadding:1.5,lineColor:[90,90,90],lineWidth:.4},headStyles:{fillColor:[255,255,255],fontStyle:'bold',fontSize:7},
+    columnStyles:{1:{textColor:[198,40,40],fontStyle:'bold',halign:'center',cellWidth:22},3:{textColor:[198,40,40],fontStyle:'bold',halign:'center',cellWidth:22}}});
+  doc.autoTable({startY:y,margin:{left:300},tableWidth:456,theme:'grid',head:[[{content:'INSTRUCTIVO EN TINTA AZUL O NEGRA',colSpan:6,styles:{halign:'center',textColor:[31,78,158]}}]],
+    body:Array.from({length:Math.ceil(azu.length/3)},(_,k)=>[azu[k*3],azu[k*3+1],azu[k*3+2]].flatMap(e=>e?[e[1].toUpperCase(),e[0]]:['',''])),styles:{fontSize:6,cellPadding:1.5,lineColor:[90,90,90],lineWidth:.4},headStyles:{fillColor:[255,255,255],fontStyle:'bold',fontSize:7},
+    columnStyles:{1:{textColor:[31,78,158],fontStyle:'bold',halign:'center',cellWidth:22},3:{textColor:[31,78,158],fontStyle:'bold',halign:'center',cellWidth:22},5:{textColor:[31,78,158],fontStyle:'bold',halign:'center',cellWidth:22}}});
+  y=doc.lastAutoTable.finalY+46;if(y>560){doc.addPage();enc();y=150;}
+  const firma=(cx,lab,q)=>{doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(60,60,60);doc.text(lab,cx-150,y-4);doc.setDrawColor(60,60,60);doc.setLineWidth(.6);doc.line(cx-100,y,cx+110,y);
+    doc.setTextColor(20,20,20);if(q&&q.n){doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.text(q.n,cx+5,y+11,{align:'center'});}if(q&&q.c){doc.setFont('helvetica','normal');doc.setFontSize(7.2);doc.text(q.c,cx+5,y+21,{align:'center'});}};
+  firma(220,'Autorizado por:',F.aut);firma(590,'Elaborado por:',F.ela);
+  // Página de resumen según el RIP
+  const res=rows.filter(r=>r.ti||r.tj||r.ai);
+  doc.addPage();enc();doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('RESUMEN DE TARDANZAS DEL MES · REGLAMENTO INTERNO DE PERSONAL, ARTS. 11 Y 12',W/2,112,{align:'center'});
+  doc.autoTable({startY:122,margin:{left:36,right:36},theme:'grid',head:[['N°','Colaborador','Cédula','TI','TJ','AI','Min. a descontar','Sanción por tardanzas injustificadas (primera vez)','Detalle de tardanzas']],
+    body:res.length?res.map((r,i)=>[String(i+1),titulo(r.p.n),r.p.ced||'',String(r.ti||''),String(r.tj||''),String(r.ai||''),String(r.desc||''),CM_SANCION[Math.min(r.ti,4)],r.tard.map(t=>(+t.f.slice(8))+'/'+(+t.f.slice(5,7))+' '+t.c+' '+t.min+'m').join(', ')]):[['','Sin tardanzas ni ausencias injustificadas en el mes.','','','','','','','']],
+    styles:{fontSize:7.2,cellPadding:2.5,lineColor:[90,90,90],lineWidth:.4},headStyles:{fillColor:[11,37,69],textColor:[255,255,255],fontSize:7.2},columnStyles:{0:{cellWidth:20},3:{halign:'center',textColor:[198,40,40],fontStyle:'bold'},4:{halign:'center'},5:{halign:'center'},6:{halign:'center'},8:{cellWidth:170,fontSize:6.5}}});
+  y=doc.lastAutoTable.finalY+14;doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(70,70,70);
+  ['Art. 11: toda tardanza injustificada se descuenta mensualmente; la justificada debe compensarse al final de la jornada o también se descuenta.',
+   'Art. 12: el jefe inmediato decide si la tardanza es justificada (solo caso fortuito o fuerza mayor general); la 4.ª tardanza del mes no puede justificarse y va al reporte mensual a Personal.',
+   'Reincidencia (misma falta dentro de 3 años de una sanción en firme): con hasta 3 tardanzas en un mes, suspensión de 3 días, luego de 5 días, luego destitución; con 4 o más, suspensión de 5 días, luego destitución.',
+   'Generado por el panel de RH · '+sello()+' (hora de Panamá). Datos del reloj hasta el '+(C.data.ult?fds(C.data.ult):'—')+'.'].forEach(t=>{doc.text(doc.splitTextToSize(t,W-72),36,y);y+=11;});
+  doc.save('CONTROL_MENSUAL_'+clave(C.dep)+'_'+C.mes+'.pdf');toast('PDF descargado.');
+}
+async function cmExcel(){
+  const C=R.cm,rows=C.rows,dias=cmDias(C.mes),F=cmFirmas();
+  await lib('xls');const wb=new window.ExcelJS.Workbook();wb.creator='Dirección Nacional de Logística';
+  const ws=wb.addWorksheet('Control mensual',{pageSetup:{orientation:'landscape',paperSize:1,fitToPage:true,fitToWidth:1,fitToHeight:0}});
+  const nC=dias.length+3,sol=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),borde={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
+  const centro=(f,t,o)=>{ws.mergeCells(f,1,f,nC);const c=ws.getCell(f,1);c.value=t;c.alignment={horizontal:'center'};c.font=Object.assign({bold:true,size:11},o||{});};
+  centro(1,'CAJA DE SEGURO SOCIAL');centro(2,'DIRECCIÓN DE PERSONAL');centro(3,'CONTROL MENSUAL DE INASISTENCIA Y TARDANZAS');
+  ws.getCell(5,1).value='MES: '+cmMesTxt(C.mes);ws.getCell(5,1).font={bold:true,italic:true};ws.mergeCells(5,1,5,8);
+  ws.getCell(6,1).value='UNIDAD EJECUTORA: DIRECCIÓN NACIONAL DE LOGÍSTICA / CEDIS - PANAMÁ';ws.mergeCells(6,1,6,16);
+  ws.mergeCells(5,18,5,nC);ws.getCell(5,18).value=cmDepTxt(C.dep);ws.getCell(5,18).font={bold:true};ws.getCell(5,18).alignment={horizontal:'right'};
+  const h1=ws.getRow(8),h2=ws.getRow(9);ws.mergeCells(8,1,9,1);ws.mergeCells(8,2,9,2);ws.mergeCells(8,nC,9,nC);h1.getCell(2).value='NOMBRE';h1.getCell(nC).value='OBSERVACIONES';
+  dias.forEach((f,j)=>{h1.getCell(j+3).value=CM_LET[cmDow(f)];h2.getCell(j+3).value=+f.slice(8);});
+  [h1,h2].forEach(r=>{for(let c=1;c<=nC;c++){const x=r.getCell(c);x.font={bold:true,size:9};x.alignment={horizontal:'center',vertical:'middle'};x.border=borde;if(c>2&&c<nC&&cmNoLab(dias[c-3]))x.fill=sol('FFCDD4E0');}});
+  rows.forEach((r,i)=>{const row=ws.getRow(10+i);row.getCell(1).value=i+1;row.getCell(2).value=titulo(r.p.n);
+    dias.forEach((f,j)=>{const x=row.getCell(j+3),c=r.cod[f]||'';x.value=c||null;x.alignment={horizontal:'center',vertical:'middle'};if(c)x.font={bold:true,size:9,color:{argb:CM_ROJO[c]?'FFC62828':'FF1F4E9E'}};if(cmNoLab(f))x.fill=sol('FFCDD4E0');});
+    const o=row.getCell(nC);o.value=cmObsTxt(r)||null;o.alignment={wrapText:true,vertical:'top'};o.font={size:8};
+    for(let c=1;c<=nC;c++)row.getCell(c).border=borde;row.height=Math.max(18,Math.ceil((cmObsTxt(r).length||1)/70)*11);});
+  let f=10+rows.length+1;ws.getCell(f,1).value='Observación:';ws.getCell(f,1).font={bold:true};f+=2;
+  const leyenda=(col,tit,obj,color,ancho)=>{ws.mergeCells(f,col,f,col+ancho-1);const t=ws.getCell(f,col);t.value=tit;t.font={bold:true,color:{argb:color}};t.alignment={horizontal:'center'};
+    Object.entries(obj).forEach(([c,txt],k)=>{const rr=f+1+k;ws.mergeCells(rr,col,rr,col+ancho-2);ws.getCell(rr,col).value=txt.toUpperCase();ws.getCell(rr,col).font={size:8};const cc=ws.getCell(rr,col+ancho-1);cc.value=c;cc.font={bold:true,size:8,color:{argb:color}};});};
+  leyenda(2,'INSTRUCTIVO EN TINTA ROJA',CM_ROJO,'FFC62828',8);leyenda(14,'INSTRUCTIVO EN TINTA AZUL O NEGRA',CM_AZUL,'FF1F4E9E',10);
+  f+=Math.max(Object.keys(CM_ROJO).length,Object.keys(CM_AZUL).length)+4;
+  ws.getCell(f,2).value='Autorizado por: ______________________________';ws.getCell(f,18).value='Elaborado por: ______________________________';
+  ws.getCell(f+1,2).value=(F.aut&&F.aut.n)||'';ws.getCell(f+1,18).value=(F.ela&&F.ela.n)||'';ws.getCell(f+2,2).value=(F.aut&&F.aut.c)||'';ws.getCell(f+2,18).value=(F.ela&&F.ela.c)||'';
+  [f+1].forEach(r=>{ws.getCell(r,2).font={bold:true};ws.getCell(r,18).font={bold:true};});
+  ws.getColumn(1).width=4;ws.getColumn(2).width=28;dias.forEach((_,j)=>ws.getColumn(j+3).width=3.6);ws.getColumn(nC).width=60;
+  const rs=wb.addWorksheet('Resumen RIP');rs.addRow(['Resumen de tardanzas · '+cmMesTxt(C.mes)+' · '+titulo(C.dep)]).font={bold:true,size:12};rs.addRow([]);
+  const hr=rs.addRow(['N°','Colaborador','Cédula','TI','TJ','AI','Minutos a descontar','Sanción por tardanzas injustificadas (primera vez)','Detalle de tardanzas']);hr.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=sol('FF0B2545');});
+  rows.filter(r=>r.ti||r.tj||r.ai).forEach((r,i)=>rs.addRow([i+1,titulo(r.p.n),r.p.ced||'',r.ti||null,r.tj||null,r.ai||null,r.desc||null,CM_SANCION[Math.min(r.ti,4)],r.tard.map(t=>fds(t.f)+' '+t.c+' '+t.min+' min'+(t.motivo?' ('+t.motivo+')':'')).join('; ')]));
+  [5,26,13,6,6,6,12,42,70].forEach((w,i)=>rs.getColumn(i+1).width=w);
+  const buf=await wb.xlsx.writeBuffer();descargar(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'CONTROL_MENSUAL_'+clave(C.dep)+'_'+C.mes+'.xlsx');toast('Excel descargado.');
+}
 
 /* ── Topología de secretarias y jefes (30-dic-2026) ───────────────────
    Cada secretaria (o jefe) es un nodo que atiende uno o varios departamentos. Se arma aquí, sin tocar
@@ -1878,6 +2079,22 @@ document.addEventListener('click',e=>{
   if(d.te){if(e.target.closest('label.tech'))return;teMarcar(d.te,R.te.sel.indexOf(d.te)<0);return;}
   if(d.abrir){R.open[d.abrir]=R.open[d.abrir]?undefined:{};if(!R.open[d.abrir])delete R.open[d.abrir];render();return;}
   if(d.hdep!=null&&t.matches('[data-hdep]')){R.hdep=d.hdep;render();window.scrollTo(0,0);return;}
+  if(d.cmt!=null){const [i,f]=d.cmt.split('|');R.cm.sel={i:+i,f};render();const m=$('cmMotivo');if(m)m.focus();return;}
+  if(t.id==='cmCerrar'){R.cm.sel=null;render();return;}
+  if(t.id==='cmRec'){R.cm.data=null;render();return;}
+  if(t.id==='cmPdf'){conBoton(t,cmPdf);return;}
+  if(t.id==='cmXls'){conBoton(t,cmExcel);return;}
+  if(t.id==='cmTJ'||t.id==='cmTI'){const C=R.cm,r=C.rows[C.sel.i],tt=r&&r.tard.find(x=>x.f===C.sel.f);if(!tt)return;
+    const anular=t.id==='cmTI',motivo=anular?'':String(($('cmMotivo')||{}).value||'').trim();
+    if(!anular&&!motivo){toast('Escriba el motivo que aceptó el jefe.');return;}
+    if(!anular&&tt.n>=4){toast('La 4.ª tardanza del mes no se puede justificar (Art. 12).');return;}
+    C.data.srv=(C.data.srv||[]).filter(x=>!(x.tipo==='TJ'&&norm(x.nombre)===norm(r.p.n)&&x.fecha===tt.f));
+    if(!anular)C.data.srv.push({tipo:'TJ',nombre:r.p.n,fecha:tt.f,motivo});
+    encolar('v3_control_guardar',Object.assign({depto:C.dep,mes:C.mes,tipo:'TJ',nombre:r.p.n,fecha:tt.f,orden:tt.n},anular?{anular:'1'}:{motivo}),(anular?'TI':'TJ')+' · '+titulo(r.p.n)+' · '+fds(tt.f));
+    C.sel=null;render();return;}
+  if(d.cmobs!=null){const C=R.cm,r=C.rows[+d.cmobs];if(!r)return;const v=prompt('Observación de '+titulo(r.p.n)+' para '+cmMesTxt(C.mes).toLowerCase()+' (se imprime en el formato):',r.nota||'');
+    if(v===null)return;C.data.srv=(C.data.srv||[]).filter(x=>!(x.tipo==='OBS'&&norm(x.nombre)===norm(r.p.n)));if(v.trim())C.data.srv.push({tipo:'OBS',nombre:r.p.n,motivo:v.trim()});
+    encolar('v3_control_guardar',Object.assign({depto:C.dep,mes:C.mes,tipo:'OBS',nombre:r.p.n},v.trim()?{motivo:v.trim()}:{anular:'1'}),'Observación · '+titulo(r.p.n));render();return;}
   if(d.topniv){R.top.nivel=d.topniv;R.top.nuevo=false;render();return;}
   if(t.id==='topRec'){topCargar(true);return;}
   if(t.id==='topNuevo'){R.top.nuevo=true;R.top.q='';render();const q=$('topQ');if(q)q.focus();return;}
@@ -1953,6 +2170,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$('dd').hidden=true;});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-fix]');if(f){e.preventDefault();guardarFix(f);}});
 document.addEventListener('change',e=>{
+  if(e.target.id==='cmMes'&&/^\d{4}-\d{2}$/.test(e.target.value)){cmEstado().mes=e.target.value;render();return;}
   if(e.target.dataset&&e.target.dataset.topadd!=null&&e.target.value){const ced=e.target.dataset.topadd,n=topNodos(R.top).find(x=>x.ced===ced);if(n)topGuardar(ced,n.nombre,n.deps.concat([e.target.value]));return;}
   if(e.target.dataset&&e.target.dataset.topdep!=null&&e.target.value){const [ced,nom]=e.target.dataset.topdep.split('|'),dep=e.target.value;R.top.data.sinDep=R.top.data.sinDep.filter(x=>x.ced!==ced);R.top.data.deps[dep]=(R.top.data.deps[dep]||0)+1;
     encolar('v3_persona_depto',{cedula:ced,depto:dep},'Departamento · '+titulo(nom)+' → '+titulo(dep));render();return;}
