@@ -331,7 +331,7 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
         <button type="button" id="mSalir" class="solomovil">Salir<small>Cerrar la sesión en este equipo</small></button>
         <button type="button" id="mRecargar">⟳ Volver a leer los datos<small>Trae lo último publicado</small></button>
         <a href="./mi/" target="_blank" rel="noopener">↗ Mi RH<small>App del colaborador: presencia, sus tiempos y avisos</small></a>
-        <a href="./panel_anterior.html" target="_blank" rel="noopener">↗ Panel anterior<small>Discrepancias, Yarvis y herramientas de RH</small></a>
+        <a href="./panel_anterior.html" target="_blank" rel="noopener" id="mAnterior" hidden>↗ Panel anterior<small>Discrepancias, Yarvis y herramientas de RH</small></a>
       </div>
     </div>
   </div>
@@ -2182,7 +2182,7 @@ document.addEventListener('click',async e=>{
   if(id==='bSalir'||id==='mSalir'){$('dd').hidden=true;salir();return;}
   if(id==='sync'){$('drawer').hidden=!$('drawer').hidden;return;}
   if(id==='dClose'){$('drawer').hidden=true;return;}
-  if(id==='mb'){e.stopPropagation();$('dd').hidden=!$('dd').hidden;return;}
+  if(id==='mb'){e.stopPropagation();$('mAnterior').hidden=!(R.S&&nivel()==='GERENCIAL');$('dd').hidden=!$('dd').hidden;return;}   // el panel anterior es herramienta de la Dirección, no de secretarias ni jefes
   if(id==='mRecargar'){Object.keys(cacheCiclo).forEach(k=>delete cacheCiclo[k]);R.pers={};R.pidx=null;$('dd').hidden=true;
     jget('rh_index.json').then(ix=>{R.idx=ix;return cargarCiclo(R.ciclo);}).then(()=>{render();refrescarSesion();if(R.dep)precargarPersonas(R.dep).then(render);toast('Datos actualizados');});return;}
   if(id==='mInstalar'){instalar();return;}
