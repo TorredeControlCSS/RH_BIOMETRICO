@@ -123,9 +123,10 @@ const AVISOS=[
   {id:'pedir vacaciones',g:'sol',t:'Vacaciones',ico:'🏖',campos:['fecha','hasta'],volante:'vacaciones',
    ayuda:'Las vacaciones empiezan en día hábil; si se fraccionan, cada parte es de al menos 7 días (Art. 43 y 44 del reglamento).'},
   {id:'llegaré tarde',g:'av',t:'Llegaré tarde',ico:'🚦',campos:['fecha','hora'],etHora:'Llego a las'},
-  {id:'no podré asistir',g:'av',t:'No podré asistir',ico:'🏠',campos:['fecha','hasta']},
+  {id:'no podré asistir',g:'av',t:'No podré asistir',ico:'🏠',campos:['fecha','hasta'],foto:'certificado',
+   ayuda:'Avise dentro de las 2 primeras horas de su horario (Art. 16). Si es por enfermedad de más de un día, o cae lunes, viernes o junto a un feriado, entregue el certificado de incapacidad a su jefe dentro de los 2 días hábiles después de volver.'},
   {id:'saldré antes',g:'av',t:'Saldré antes',ico:'🚪',campos:['fecha','hora'],etHora:'Salgo a las'},
-  {id:'cita médica',g:'av',t:'Cita médica',ico:'🩺',campos:['fecha','hora'],etHora:'Hora de la cita',ayuda:'Puede adjuntar la foto del comprobante de la cita.'},
+  {id:'cita médica',g:'av',t:'Cita médica',ico:'🩺',campos:['fecha','hora'],etHora:'Hora de la cita',foto:'constancia',ayuda:'Al volver, entregue a su jefe la constancia de asistencia firmada por quien lo atendió (Art. 17).'},
   {id:'otro',g:'av',t:'Otro',ico:'✉',campos:['fecha'],notaObl:true}];
 
 const $=id=>document.getElementById(id);
@@ -502,7 +503,7 @@ function vAvisos(){
         (fin?'<p class="small" style="margin:-4px 0 10px">Hasta las <b>'+hora12(fin)+'</b></p>':''):'')+
       ctx.map(x=>'<div class="pos '+x.k+'" style="margin-bottom:8px">'+x.t+'</div>').join('')+
       '<div class="fld"><label>'+(T.g==='sol'?'Objeto del permiso':'Motivo')+(T.notaObl?'':' (opcional)')+'</label><textarea id="fNota" maxlength="500" placeholder="'+(T.g==='sol'?'Ej.: diligencia personal':'Ej.: accidente de tráfico en la vía')+'">'+esc(F.nota||'')+'</textarea></div>'+
-      '<div class="foto">'+(S.foto?'<img src="'+S.foto+'" alt="Foto adjunta"><button class="btn ghost" id="bQuitarFoto">Quitar foto</button>':'<label class="btn ghost" style="flex:1">📷 Adjuntar foto (opcional)<input type="file" id="fFoto" accept="image/*" capture="environment" hidden></label>')+'</div>'+
+      (T.foto?'<div class="foto">'+(S.foto?'<img src="'+S.foto+'" alt="Foto adjunta"><button class="btn ghost" id="bQuitarFoto">Quitar foto</button>':'<label class="btn ghost" style="flex:1">Foto de la '+T.foto+' (opcional)<input type="file" id="fFoto" accept="image/*" capture="environment" hidden></label>')+'</div><p class="muted small" style="margin:4px 0 0">Solo para adelantarla a RH: no reemplaza entregar el documento original a su jefe.</p>':'')+
       '<button class="btn pri block" id="bAviso" style="margin-top:12px"'+(bloq?' disabled':'')+'>'+(T.g==='sol'?'Enviar solicitud y generar volante':'Enviar aviso')+'</button>'+
       (T.g==='sol'?'<p class="muted small" style="margin:8px 0 0">La solicitud llega al panel de RH. El volante (PDF) se imprime o se comparte para que su jefe inmediato lo firme.</p>':'')+'</div>';}
   const A=S.avisos.slice().sort((a,b)=>String(b.ts||'').localeCompare(String(a.ts||'')));
@@ -527,7 +528,7 @@ function enviarAviso(){
   if(contexto(T,S.form).some(x=>x.bloq)){toast('Revise lo marcado en rojo.');return;}
   const ts=ahoraPA(),reg=Object.assign({},a,{ts,estado:'NUEVO',local:true,foto:!!S.foto});
   S.avisos.push(reg);LS.set('mirh_avisos',S.avisos);
-  encolar(Object.assign({},a,{tipo:'aviso',aviso:a.tipo,ts,foto:S.foto||''}),T.t);
+  encolar(Object.assign({},a,{tipo:'aviso',aviso:a.tipo,ts,foto:T.foto?(S.foto||''):''}),T.t);
   S.form={tipo:null};S.foto='';render();
   if(T.g==='sol'){toast('Solicitud guardada · generando el volante…');volante(reg);}else toast('Aviso guardado · se envía en segundo plano');
 }
