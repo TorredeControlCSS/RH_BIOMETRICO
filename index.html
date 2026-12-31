@@ -243,6 +243,15 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 .a18c .q b{color:var(--navy)}.a18ley{display:flex;gap:16px;justify-content:center;font-size:12px;color:var(--muted);padding:0 14px 12px}
 .a18ley i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 @media(max-width:640px){.a18g{grid-template-columns:1fr}}
+/* 31-dic-2026: tarjetas compactas y horizontales (reloj a la izquierda, texto a la derecha) */
+.a18g,.vacg{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))!important;gap:10px!important;padding:10px 14px!important}
+.a18c{display:grid;grid-template-columns:78px 1fr;column-gap:12px;align-items:center;text-align:left;padding:8px 12px;grid-auto-flow:row dense}
+.a18c>*{grid-column:2}.a18c>svg{grid-column:1;grid-row:1/span 6;width:78px;height:78px;margin:0!important}
+.a18c svg text:first-of-type{font-size:36px;transform:translateY(8px)}.a18c svg text:nth-of-type(2){display:none}
+.a18c h4{font-size:13.5px}.a18c .q{margin-top:1px;font-size:12px}.a18c .tagv{margin-top:3px!important;justify-self:start}
+.a18c .btn{padding:2px 9px!important;font-size:11px!important}.a18c>div[style*="margin-top:8px"]{margin-top:3px!important}
+#leg .kpis{grid-template-columns:repeat(auto-fill,minmax(170px,240px))!important}
+#leg .kpi{padding:6px 10px!important}#leg .kpi-v{font-size:16px!important}
 /* ── Vacaciones: un reloj por resolución ── */
 .vacg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;padding:14px}
 .vacg .a18c.tot{background:#f4f7fb}.vacg .a18c.ago{opacity:.62}
@@ -1094,10 +1103,11 @@ function vTopologia(){
    Todo se captura con los formularios que ya tiene la ficha; esta vista ordena el recorrido, muestra qué
    falta y deja constancia de quién confirmó el empalme de cada persona (hoja EMPALME_V3). */
 const EMP_CORTE='2026-12-15';
-const EMP_PASOS=[['txt','Tiempo compensatorio','Registre en «Saldo anterior» las horas que la persona traía a mano hasta el corte, con la fecha de corte y de dónde salen. Luego, los usos de T.C. que ya tomó y no están en el sistema.'],
-  ['vac','Vacaciones','Registre cada resolución vigente (número, año y días otorgados) y los períodos que ya tomó.'],
-  ['a18','Art. 18','Registre los permisos del Art. 18 que ya usó: may–ago y sep–dic 2026.'],
-  ['inc','Incidencias','Registre o justifique las ausencias, licencias e incapacidades que la secretaria tenga en sus registros.'],
+// Borrón y cuenta nueva (31-dic-2026): se toma la versión de la secretaria al corte; el reloj cuenta desde el día siguiente
+const EMP_PASOS=[['txt','Tiempo compensatorio','Anote el saldo que la secretaria tiene registrado al corte. Ese saldo reemplaza todo lo anterior: lo que el reloj generó y los usos hasta el corte ya no se vuelven a contar. Desde el día siguiente suma el reloj.'],
+  ['vac','Vacaciones','Por cada resolución vigente: días otorgados y días ya tomados según la secretaria. No hace falta poner fechas de lo ya tomado.'],
+  ['a18','Art. 18','Horas de Art. 18 que la persona ya usó en sep–dic 2026 según la secretaria.'],
+  ['inc','Incidencias','Solo lo del ciclo abierto (16 nov–15 dic) que la secretaria tenga anotado: ausencias, licencias, incapacidades. Lo anterior queda como historia; no hace falta revisarlo.'],
   ['asi','Asistencia','Revise los días con una sola marca o sin marcas del ciclo abierto y corríjalos con la lista física.']];
 function empEstado(dep){
   const E=R.empE||(R.empE={dep:null,L:null,cargando:false,err:'',noSrv:false});
@@ -1148,10 +1158,50 @@ function empPasos(p,P){
     '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><b style="font-size:13px;color:var(--navy);margin-right:4px">EMPALME</b>'+
     EMP_PASOS.map((x,k)=>'<button type="button" data-ft="'+x[0]+'" class="btn sm '+(k===i?'pri':'ghost')+'" style="padding:4px 10px">'+(k+1)+'. '+x[1]+'</button>').join('')+
     (hecho?'<span class="tag t-ok" style="margin-left:auto">Empalme confirmado · '+esc(titulo(hecho.autor||''))+'</span>':'')+'</div>'+
-    '<div style="font-size:13px">'+esc(paso[2])+'</div>'+
+    '<div style="font-size:13px">'+esc(paso[2])+'</div>'+empCorteForm(paso[0],p)+
     '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'+(i>0?'<button class="btn ghost sm" type="button" data-ft="'+EMP_PASOS[i-1][0]+'">← Anterior</button>':'')+
     (i<EMP_PASOS.length-1?'<button class="btn pri sm" type="button" data-ft="'+EMP_PASOS[i+1][0]+'">Siguiente: '+EMP_PASOS[i+1][1]+' →</button>':'')+
     (!hecho?'<button class="btn good sm" type="button" id="empConf" style="margin-left:auto"'+(soloLectura()||(E.noSrv)?' disabled':'')+'>Confirmar empalme de '+esc(titulo(p.n).split(' ')[0])+'</button>':'')+'</div></div>';
+}
+/* Captura rápida del corte (versión de la secretaria). Todo va por la cola: la pantalla cambia al instante. */
+function empCorteForm(k,p){
+  const P=R.pers[norm(p.jn||p.n)],ro=soloLectura(),inp='padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px';
+  const caja=c=>'<div style="background:#fff;border-radius:10px;padding:8px 10px;margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px">'+c+'</div>';
+  if(!P)return caja('<span class="spin"></span> Leyendo la ficha…');
+  if(k==='txt'){const T=P.txt||{},ya=T.empalme_registrado&&String(T.empalme_fecha_corte||'').slice(0,10)===EMP_CORTE,h=+T.empalme_horas||0;
+    return caja('<b>Saldo de T.C. al '+fds(EMP_CORTE)+' según la secretaria</b><input id="empTcH" type="number" min="0" step="1" value="'+(ya?Math.floor(h):'')+'" placeholder="h" style="'+inp+';width:70px"> h '+
+      '<input id="empTcM" type="number" min="0" max="59" step="1" value="'+(ya?Math.round((h-Math.floor(h))*60):'')+'" placeholder="min" style="'+inp+';width:70px"> min'+
+      '<button class="btn pri sm" type="button" id="empTcG"'+(ro?' disabled':'')+'>'+(ya?'Actualizar saldo':'Guardar saldo')+'</button>'+
+      (ya?'<span class="tag t-ok">Registrado: '+legHH(h)+' h</span>':T.empalme_registrado?'<span class="tag t-rev">Tiene un saldo anterior de '+legHH(h)+' h con corte '+fds(T.empalme_fecha_corte)+'</span>':''));}
+  if(k==='vac'){const V=P.vacaciones||{},L=V.resoluciones||[];
+    return '<div style="background:#fff;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px">'+
+      (L.length?L.map(r=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 0"><b style="min-width:150px">Res. '+esc(r.num)+'-'+esc(r.anio)+'</b><span class="muted">'+r.otorgados+' otorgados · ya tomados</span>'+
+        '<input type="number" min="0" max="'+r.otorgados+'" value="'+(+r.consumidos||0)+'" data-empvacres="'+esc(r.id)+'" style="'+inp+';width:70px"> días<button class="btn ghost sm" type="button" data-empvacaj="'+esc(r.id)+'"'+(ro?' disabled':'')+'>Guardar</button><span class="muted">quedan '+(+r.disponibles||0)+'</span></div>').join(''):'<div class="muted">No tiene resoluciones registradas.</div>')+
+      '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>Agregar resolución</b> N° <input id="evNum" style="'+inp+';width:90px"> Año <input id="evAnio" type="number" value="'+new Date().getFullYear()+'" style="'+inp+';width:80px"> Otorgados <input id="evOt" type="number" value="30" min="1" max="90" style="'+inp+';width:70px"> Ya tomados <input id="evTom" type="number" value="0" min="0" style="'+inp+';width:70px"><button class="btn pri sm" type="button" id="evAdd"'+(ro?' disabled':'')+'>Agregar</button></div></div>';}
+  if(k==='a18'){const B=((P.art18||{}).bloques||[]).find(b=>EMP_CORTE>=b.desde&&EMP_CORTE<=b.hasta)||{},us=+B.horas_usadas||0,disp=+B.horas_disponibles||8;
+    return caja('<b>Horas de Art. 18 usadas en '+esc(B.etiqueta||'sep–dic 2026')+' según la secretaria</b><input id="empA18" type="number" min="0" max="'+disp+'" step="0.5" value="'+us+'" style="'+inp+';width:80px"> h de '+disp+
+      '<button class="btn pri sm" type="button" id="empA18G"'+(ro?' disabled':'')+'>Guardar</button><span class="muted">en el sistema: '+us+' h</span>');}
+  return '';
+}
+function empGuardarCorte(t,d){
+  const p=gente(R.dep).find(x=>x.n===R.empFic);if(!p)return;const nom=p.jn||p.n,P=R.pers[norm(nom)];if(!P)return;
+  const leg=(a,prm)=>{prm.employee=nom;legOptimista(a,prm);encolar(a,prm,legEtiqueta(a,prm));legRefrescar(nom);render();};
+  if(t.id==='empTcG'){const h=Math.max(0,+($('empTcH').value||0)),m=Math.max(0,Math.min(59,+($('empTcM').value||0))),tot=Math.round((h+m/60)*100)/100;
+    leg('empalme_guardar',{horas:String(tot),fecha_corte:EMP_CORTE,justificacion:'Saldo al '+fds(EMP_CORTE)+' según el registro de la secretaria (borrón y cuenta nueva)'});toast('Saldo de T.C. guardado: '+legHH(tot)+' h');return;}
+  if(t.id==='empA18G'){const B=((P.art18||{}).bloques||[]).find(b=>EMP_CORTE>=b.desde&&EMP_CORTE<=b.hasta);const us=B?+B.horas_usadas||0:0,v=Math.max(0,+($('empA18').value||0)),dif=Math.round((v-us)*100)/100;
+    if(dif<0){dlgAviso('El sistema ya tiene '+us+' h registradas en este cuatrimestre y la secretaria anota '+v+' h. Revise abajo los permisos registrados y quite el que sobra.');return;}
+    if(dif===0){toast('Coincide con lo registrado: no hay nada que agregar.');return;}
+    leg('art18_registrar',{fecha:EMP_CORTE,horas:String(dif),nota:'Empalme: horas ya usadas según la secretaria'});toast('Art. 18: se agregaron '+dif+' h al cuatrimestre');return;}
+  const V=P.vacaciones=P.vacaciones||{},L=V.resoluciones=V.resoluciones||[];
+  const totales=()=>{V.total_otorgados=L.reduce((a,r)=>a+(+r.otorgados||0),0);V.total_disponibles=L.reduce((a,r)=>a+(+r.disponibles||0),0);V.total_tomados=V.total_otorgados-V.total_disponibles;};
+  if(d.empvacaj){const r=L.find(x=>String(x.id)===String(d.empvacaj));if(!r)return;const inp=document.querySelector('[data-empvacres="'+d.empvacaj+'"]');const tom=Math.max(0,Math.min(+r.otorgados||0,Math.round(+(inp&&inp.value)||0)));
+    r.consumidos=tom;r.disponibles=(+r.otorgados||0)-tom;totales();
+    encolar('v3_emp_vac',{modo:'ajustar',id:r.id,nombre:nom,tomados:tom,corte:EMP_CORTE},'Vacaciones · '+titulo(nom)+' · Res. '+r.num+'-'+r.anio+' · '+tom+' tomados');legRefrescar(nom);render();toast('Res. '+r.num+'-'+r.anio+': quedan '+r.disponibles+' días');return;}
+  if(t.id==='evAdd'){const num=String($('evNum').value||'').trim(),anio=String($('evAnio').value||'').trim(),ot=Math.round(+$('evOt').value||0),tom=Math.max(0,Math.min(ot,Math.round(+$('evTom').value||0)));
+    if(!num||!/^\d{4}$/.test(anio)||!(ot>0&&ot<=90)){dlgAviso('Indique el número de resolución, el año y los días otorgados (1 a 90).');return;}
+    if(L.some(r=>String(r.num)===num&&String(r.anio)===anio)){dlgAviso('La resolución '+num+'-'+anio+' ya está registrada: ajuste sus días tomados en su fila.');return;}
+    const id='VR'+Date.now();L.push({id,num,anio,otorgados:ot,consumidos:tom,disponibles:ot-tom});totales();
+    encolar('v3_emp_vac',{modo:'crear',nombre:nom,num,anio,otorgados:ot,tomados:tom,corte:EMP_CORTE},'Vacaciones · '+titulo(nom)+' · Res. '+num+'-'+anio);legRefrescar(nom);render();toast('Resolución '+num+'-'+anio+' agregada');return;}
 }
 async function empConfirmar(){
   const p=gente(R.dep).find(x=>x.n===R.empFic);if(!p)return;
@@ -2156,6 +2206,7 @@ document.addEventListener('click',async e=>{
   if(d.topquitar){const n=topNodos(R.top).find(x=>x.ced===d.topquitar);if(n&&await dlgSi('¿Quitarle a '+titulo(n.nombre)+' todos sus departamentos? Dejará de ver su personal en el panel.')){topGuardar(n.ced,n.nombre,[]);R.top.data.accesos=R.top.data.accesos.filter(a=>!(a.ced===n.ced&&a.nivel===R.top.nivel));render();}return;}
   if(d.empfic){R.fic=d.empfic;R.empFic=d.empfic;R.ft='txt';R.tab='per';render();window.scrollTo(0,0);return;}
   if(t.id==='empConf'){empConfirmar();return;}
+  if(t.id==='empTcG'||t.id==='empA18G'||t.id==='evAdd'||d.empvacaj){empGuardarCorte(t,d);return;}
   if(t.id==='empActa'){conBoton(t,pdfActaEmpalme());return;}
   if(d.visto){avisoVisto(String(d.visto).split(',').filter(Boolean));return;}
   if(t.id==='preRec'){preCargar(true);return;}
@@ -2809,10 +2860,10 @@ function pintarVacaciones(d){
     <div class="panel-h"><div><div class="panel-t">Vacaciones · días por resolución</div><div class="kpi-s">${d.employee} · de la más antigua a la más reciente · se consume primero la más antigua</div></div></div>
     <div class="vacg">
       <div class="a18c tot"><h4>Total</h4><div class="d">${res.length} resolución${res.length===1?'':'es'}</div>${vacReloj(sumC,sumO,false)}
-        <div class="q"><b>${sumC}</b> de ${sumO} días tomados</div><div class="q">no vencen</div></div>
+        <div class="q"><b>${sumO-sumC}</b> días disponibles · ${sumC} de ${sumO} tomados</div><div class="q">no vencen</div></div>
       ${res.map(r=>{const ag=r.disponibles<=0,pr=d.proxima_fifo&&d.proxima_fifo.num===r.num&&d.proxima_fifo.anio===r.anio;
         return `<div class="a18c ${pr?'act':ag?'ago':''}"><h4>Res. ${r.num||'—'}-${r.anio||'—'}</h4><div class="d">${r.otorgados} días otorgados</div>${vacReloj(+r.consumidos||0,+r.otorgados||0,ag)}
-          <div class="q"><b>${r.consumidos}</b> de ${r.otorgados} días tomados</div>
+          <div class="q"><b>${Math.max(0,(+r.otorgados||0)-(+r.consumidos||0))}</b> días disponibles · ${r.consumidos} de ${r.otorgados} tomados</div>
           ${pr?'<span class="tagv" style="background:var(--blue-soft);color:var(--blue)">Se consume primero</span>':ag?'<span class="tagv" style="background:#eef1f5;color:var(--muted)">Agotada</span>':''}
           ${r.consumidos>0?'':`<div style="margin-top:8px"><button class="btn btn-2" style="padding:4px 11px;font-size:11.5px" onclick="eliminarResolucion('${r.id}')">Eliminar</button></div>`}</div>`;}).join('')}
     </div>
@@ -3273,6 +3324,7 @@ function legOptimista(a,p){
   if(a==='txt_ajuste_eliminar'&&P.txt){const m=(P.txt.movimientos||[]).find(x=>x.ciclo===p.ciclo);if(m){m.generado_hhmm=m.generado_bio_hhmm||m.generado_hhmm;m.origen='BIO';m.ajustado=false;}}
   if(a==='txt_cap_guardar'&&P.txt){const m=(P.txt.movimientos||[]).find(x=>x.ciclo===p.ciclo);if(m)m.cap_pago=p.horas===''||p.horas==null?null:+p.horas;}
   if(a==='empalme_guardar'&&P.txt){const T=P.txt;T.empalme_horas=+p.horas||0;T.empalme_fecha_corte=p.fecha_corte||T.empalme_fecha_corte;T.empalme_justificacion=p.justificacion||'';T.empalme_registrado=true;T.empalme_registrado_por=yo;
+    const c=String(T.empalme_fecha_corte||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(c)){T.movimientos=(T.movimientos||[]).filter(x=>x.tipo==='APERTURA'||!((String(x.ciclo||'').split('_a_')[1]||'9')<=c));T.usos_detalle=(T.usos_detalle||[]).filter(u=>String(u.fecha_uso||'').slice(0,10)>c);}   // borrón y cuenta nueva
     const L=T.movimientos=T.movimientos||[];let m=L.find(x=>x.tipo==='APERTURA');if(!m){m={tipo:'APERTURA',ciclo:'',origen:'LISTAS'};L.unshift(m);}m.fecha=T.empalme_fecha_corte;m.generado_hhmm=legHH(T.empalme_horas);}
   if(a==='art18_registrar'&&P.art18){const h=+p.horas||0,b=(P.art18.bloques||[]).find(x=>p.fecha>=x.desde&&p.fecha<=x.hasta);
     if(b){(b.permisos=b.permisos||[]).push({fecha:p.fecha,horas:h,nota:(p.nota?p.nota+' · ':'')+'enviando…',autorizado_por:yo});b.horas_usadas=(+b.horas_usadas||0)+h;b.horas_restantes=(+b.horas_restantes||0)-h;b.excedido=b.horas_restantes<0;}}
