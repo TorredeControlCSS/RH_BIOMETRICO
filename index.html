@@ -3312,7 +3312,8 @@ function legOptimista(a,p){
   if(a==='incidencia_registrar'&&P.incidencias){const I=P.incidencias;(I.incidencias=I.incidencias||[]).unshift({fecha:p.fecha,tipo:p.tipo,detalle:(p.nota?p.nota+' · ':'')+'enviando…',origen:'Registro RH · '+yo});
     I.incidencias.sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha)));I.total=(I.total||0)+1;}
   if(a==='incidencia_eliminar'&&P.incidencias){const L=P.incidencias.incidencias||[],i=L.findIndex(x=>x.fecha===p.fecha&&!/biom/i.test(x.origen||''));if(i>=0){L.splice(i,1);P.incidencias.total=Math.max(0,(P.incidencias.total||1)-1);}}
-  if(a==='vac_usar'&&P.vacaciones){const n=legDiasHab(p.desde,p.hasta),V=P.vacaciones;(V.periodos=V.periodos||[]).push({desde:p.desde,hasta:p.hasta,dias:n,notas:(p.nota?p.nota+' · ':'')+'enviando…'});
+  if(a==='vac_usar'&&P.vacaciones){const n=Math.round((new Date(p.hasta+'T12:00:00')-new Date(p.desde+'T12:00:00'))/864e5)+1,   // días corridos: sábados y domingos cuentan (RIP Art. 43, num. 6), igual que el servidor
+    V=P.vacaciones;(V.periodos=V.periodos||[]).push({desde:p.desde,hasta:p.hasta,dias:n,notas:(p.nota?p.nota+' · ':'')+'enviando…'});
     V.total_disponibles=(+V.total_disponibles||0)-n;V.total_tomados=(+V.total_tomados||0)+n;return {dias:n};}
   // ── Resto de escrituras heredadas (28-dic-2026): se reflejan en pantalla al instante ──
   if(a==='art18_eliminar'&&P.art18){(P.art18.bloques||[]).forEach(b=>{const L=b.permisos||[],i=L.findIndex(x=>String(x.id)===String(p.id));if(i>=0){const h=+L[i].horas||0;L.splice(i,1);b.horas_usadas=(+b.horas_usadas||0)-h;b.horas_restantes=(+b.horas_restantes||0)+h;b.excedido=b.horas_restantes<0;}});}
