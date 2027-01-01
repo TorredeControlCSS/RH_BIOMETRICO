@@ -2,7 +2,7 @@
    · La app (esta página e íconos) queda guardada: abre aunque no haya señal.
    · Los datos publicados (rh_*.json) se piden siempre a la red; sin red, la última copia.
    · El servidor (script.google.com) nunca se guarda: lo maneja la cola de la app. */
-const VERSION = 'mirh-2027-01-01b';
+const VERSION = 'mirh-2027-01-01c';
 const APP = ['./', './index.html', './manifest.json', '../icons/icon-192.png', '../icons/icon-512.png', '../favicon.ico'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(APP)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

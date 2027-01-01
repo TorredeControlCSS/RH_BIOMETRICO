@@ -624,9 +624,9 @@ const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])([a-záéíóú�
 function tabs(){
   if(soloLectura())return [['per','Personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial']];
   const n=nivel(),L=esLista(R.dep)?[['lis','Listas físicas']]:[];
-  if(n==='SECRETARIA')return L.concat([['emp','Empalme'],['res','Por resolver'],['pre','Presencia hoy'],['per','Mi personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial']]);
+  if(n==='SECRETARIA')return L.concat(empPendiente(R.dep)?[['emp','Empalme']]:[],[['res','Por resolver'],['pre','Presencia hoy'],['per','Mi personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial']]);
   if(n==='JEFE')return [['aut','Por autorizar'],['pre','Presencia hoy']].concat(L,[['res','Pendientes'],['per','Mi personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial']]);
-  return [['ava','Avance del ciclo'],['emp','Empalme'],['top','Topología'],['pre','Presencia hoy'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]);
+  return [['ava','Avance del ciclo']].concat(empPendiente(R.dep)?[['emp','Empalme']]:[],[['top','Topología'],['pre','Presencia hoy'],['sol','Solicitudes']].concat(L,[['res','Por resolver'],['aut','Por autorizar'],['per','Personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial'],['bit','Bitácora']],apruebaP()?[['adm','Administrar personal']]:[]));
 }
 
 /* ══ Render ═════════════════════════════════════════════════════ */
@@ -861,7 +861,7 @@ async function cmCargar(){
       esLista(dep)?gas('v3_listas',{pin:R.pin,depto:dep,desde:dias[0],hasta:dias[dias.length-1]},45000).catch(()=>null):Promise.resolve(null)]);
     if(C.dep!==dep||C.mes!==mes)return;
     const Ds=D.filter(Boolean),ult=Ds.map(x=>(x.ciclo||{}).ultima_marcacion||'').sort().pop()||'';
-    C.data={D:Ds,P,pers,srv:srv&&srv.ok?srv.filas:[],noSrv:!(srv&&srv.ok)&&!(srv&&srv.error&&!/no soportada/i.test(srv.error)),srvErr:srv&&!srv.ok?srv.error:'',
+    C.data={est:srv&&srv.ok?(srv.estado||{emitido:false,version:0,historial:[]}):null,D:Ds,P,pers,srv:srv&&srv.ok?srv.filas:[],noSrv:!(srv&&srv.ok)&&!(srv&&srv.error&&!/no soportada/i.test(srv.error)),srvErr:srv&&!srv.ok?srv.error:'',
       lis:lis&&lis.ok?lis.filas:null,ult,sinCiclo:D.some(x=>!x)};
   }catch(e){C.err=e.message||'No se pudo armar el mes.';}
   finally{C.cargando=false;if(R.tab==='cm')render();}
@@ -911,31 +911,46 @@ function cmPersona(C,p,i){
   return {p,cod,man,tard,obs,nota,sinMarcas,ti:TI.length,tj:TJ.length,ai:Object.values(cod).filter(c=>c==='AI').length,
     desc:TI.reduce((s,t)=>s+t.min,0)+TJ.filter(t=>!t.comp).reduce((s,t)=>s+t.min,0)};
 }
+/* Control mensual emitido: se guarda la foto de lo que se entregó y desde entonces se muestra esa foto (vista congelada) */
+const cmFoto=(C,rows)=>JSON.stringify({v:1,mes:C.mes,dep:C.dep,ult:C.data.ult||'',rows:rows.map(r=>({n:r.p.n,ced:r.p.ced||'',cod:r.cod,man:r.man,
+  tard:r.tard.map(t=>({f:t.f,c:t.c,min:t.min,n:t.n,llega:t.llega,comp:t.comp,motivo:t.motivo||''})),obs:r.obs,nota:r.nota||'',sm:r.sinMarcas?1:0,ti:r.ti,tj:r.tj,ai:r.ai,desc:r.desc}))});
+function cmDeFoto(txt){try{const F=JSON.parse(txt);return {ult:F.ult,rows:F.rows.map(x=>({p:{n:x.n,ced:x.ced},cod:x.cod||{},man:x.man||{},tard:x.tard||[],obs:x.obs||[],nota:x.nota,sinMarcas:!!x.sm,ti:x.ti,tj:x.tj,ai:x.ai,desc:x.desc}))};}catch(_){return null;}}
+const cmEmitido=C=>{const E=C.data&&C.data.est;return E&&E.emitido&&E.foto?E:null;};
+const cmPuedeEmitir=C=>C.mes<sello().slice(0,7);   // solo un mes ya terminado
 const cmObsTxt=r=>{const a=r.obs.map(o=>'Día '+(+o[0].slice(8))+': '+o[1]);if(r.sinMarcas)a.unshift('Sin marcas del reloj ni de lista en el mes: verificar');if(r.nota)a.push(r.nota);return a.map(x=>String(x).trim().replace(/[.\s]+$/,'')).filter(Boolean).join('. ')+(a.length?'.':'');};
 const cmColor=c=>CM_ROJO[c]?'#c62828':'#1f4e9e';
 function vControlMensual(){
   const C=cmEstado();
   const cab='<div class="card"><h2>Control mensual de inasistencia y tardanzas <small>formato de la Dirección de Personal · mes calendario · RIP arts. 11 y 12</small>'+
     '<span style="margin-left:auto;display:flex;gap:6px;align-items:center"><label style="font-size:13px">Mes <input type="month" id="cmMes" value="'+esc(C.mes)+'" max="'+sello().slice(0,7)+'" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit"></label>'+
-    (C.data?'<button class="btn pri sm" type="button" id="cmPdf">Generar PDF</button><button class="btn ghost sm" type="button" id="cmXls">Generar Excel</button><button class="btn ghost sm" type="button" id="cmRec">↻</button>':'')+'</span></h2>';
+    (C.data?(cmEmitido(C)?'<button class="btn pri sm" type="button" id="cmPdf">PDF · versión '+cmEmitido(C).version+'</button><button class="btn ghost sm" type="button" id="cmXls">Excel</button>'+(nivel()!=='SECRETARIA'?'<button class="btn ghost sm" type="button" id="cmReab">Reabrir para corregir</button>':''):
+      '<button class="btn ghost sm" type="button" id="cmPdf">Vista previa (borrador)</button><button class="btn ghost sm" type="button" id="cmXls">Excel (borrador)</button>'+(nivel()!=='JEFE'&&C.data.est?'<button class="btn pri sm" type="button" id="cmEmit"'+(cmPuedeEmitir(C)?'':' disabled title="Se emite cuando termina el mes"')+'>Emitir el control</button>':''))+
+      '<button class="btn ghost sm" type="button" id="cmRec" title="Volver a leer">↻</button>':'')+'</span></h2>';
   if(!C.dep)return cab+'<div class="empty">Seleccione un departamento arriba.</div></div>';
   cmCargar();
   if(!C.data)return cab+'<div class="empty">'+(C.err?esc(C.err):'<span class="spin"></span> Armando '+esc(cmMesTxt(C.mes).toLowerCase())+'…')+'</div></div>';
-  const D=C.data,dias=cmDias(C.mes),rows=D.P.map((p,i)=>cmPersona(C,p,i));C.rows=rows;
-  const avisos=[];
+  const D=C.data,dias=cmDias(C.mes),vivas=D.P.map((p,i)=>cmPersona(C,p,i)),E=cmEmitido(C),F=E?cmDeFoto(E.foto):null,rows=F?F.rows:vivas;C.rows=rows;
+  if(E)C.sel=null;
+  const avisos=[];let estado='';
+  if(E){let dif=0;vivas.forEach(v=>{const f=rows.find(r=>norm(r.p.n)===norm(v.p.n));const ks=new Set(Object.keys(v.cod).concat(f?Object.keys(f.cod):[]));ks.forEach(k=>{if((v.cod[k]||'')!==((f&&f.cod[k])||''))dif++;});});
+    estado='<div class="banner ok" style="margin:10px 14px;display:block"><b>Emitido · versión '+E.version+'</b> · por '+esc(titulo(E.por||''))+' el '+esc(E.ts||'')+'. Esta es la vista congelada de lo que se entregó: ya no se puede cambiar.'+
+      (dif?'<br>Desde la emisión cambiaron <b>'+dif+'</b> casilla(s) en los datos del reloj o en las novedades. '+(nivel()==='SECRETARIA'?'Si hay que corregir, pida al jefe del departamento que reabra el control.':'Si hay que corregir, reabra el control: la próxima emisión será la versión '+(E.version+1)+'.'):'')+'</div>';}
+  else if(D.est&&D.est.reabierto)estado='<div class="banner w" style="margin:10px 14px;display:block"><b>Reabierto</b> por '+esc(titulo(D.est.reabierto.por||''))+' el '+esc(D.est.reabierto.ts||'')+': '+esc(D.est.reabierto.motivo||'')+'. Al terminar las correcciones, emítalo de nuevo: será la versión '+((D.est.version||0)+1)+'.</div>';
+  else if(D.est)estado='<div class="banner" style="margin:10px 14px;display:block;background:#eef3fa">Borrador: se puede corregir. '+(cmPuedeEmitir(C)?'Cuando esté listo, «Emitir el control» lo congela y genera el PDF para la firma del jefe.':'Se podrá emitir cuando termine el mes.')+'</div>';
+  if(D.est&&(D.est.historial||[]).length)estado+='<div style="margin:-4px 14px 8px;font-size:12px;color:var(--muted)">Historial: '+D.est.historial.map(x=>(x.accion==='EMITIDO'?'versión '+x.version+' emitida':'reabierto')+' por '+esc(titulo(x.autor||''))+' el '+esc(x.ts||'')+(x.motivo?' ('+esc(x.motivo)+')':'')).join(' · ')+'</div>';
   if(D.ult&&D.ult<dias[dias.length-1])avisos.push('Las marcas del reloj llegan hasta el '+fds(D.ult)+'; los días posteriores quedan en blanco hasta que RH cargue el reloj.');
   if(D.sinCiclo)avisos.push('Falta el archivo de uno de los ciclos de pago que cubren este mes; esos días salen sin datos del reloj.');
   if(D.noSrv)avisos.push('No se pudieron leer las justificaciones guardadas (TJ); se muestran todas las tardanzas como TI.');
-  let h=cab+(avisos.length?'<div class="banner w" style="margin:10px 14px"><span>'+avisos.map(esc).join('<br>')+'</span></div>':'')+
-    '<div style="padding:4px 14px 8px;font-size:13px;color:var(--muted)">Toque cualquier casilla para poner un código del instructivo (queda subrayado y solo afecta este formato, no la planilla), o una <b style="color:#c62828">TI</b> para justificarla. Desde la 4.ª tardanza del mes no se puede justificar (Art. 12).</div>'+
+  let h=cab+estado+(avisos.length?'<div class="banner w" style="margin:10px 14px"><span>'+avisos.map(esc).join('<br>')+'</span></div>':'')+
+    (E?'':'<div style="padding:4px 14px 8px;font-size:13px;color:var(--muted)">Toque cualquier casilla para poner un código del instructivo (queda subrayado y solo afecta este formato, no la planilla), o una <b style="color:#c62828">TI</b> para justificarla. Desde la 4.ª tardanza del mes no se puede justificar (Art. 12).</div>')+
     '<div style="overflow:auto;padding:0 14px 12px"><table class="cmt" style="border-collapse:collapse;font-size:12px;min-width:100%"><thead><tr><th rowspan="2" style="text-align:left;min-width:170px;position:sticky;left:0;background:var(--card,#fff)">Nombre</th>'+
     dias.map(f=>'<th style="padding:2px 3px;'+(cmNoLab(f)?'background:#e3e7ee':'')+'">'+CM_LET[cmDow(f)]+'</th>').join('')+'<th rowspan="2" style="text-align:left;min-width:260px">Observaciones</th></tr><tr>'+
     dias.map(f=>'<th style="padding:2px 3px;font-weight:600;'+(cmNoLab(f)?'background:#e3e7ee':'')+'" title="'+esc(FERIADOS[f]||DIAS_CONCEDIDOS[f]||'')+'">'+(+f.slice(8))+'</th>').join('')+'</tr></thead><tbody>'+
     rows.map((r,i)=>'<tr><td style="position:sticky;left:0;background:var(--card,#fff);padding:4px 6px;border-top:1px solid var(--line)"><b>'+(i+1)+'.</b> '+esc(titulo(r.p.n))+'</td>'+
       dias.map(f=>{const c=r.cod[f]||'',t=r.tard.find(x=>x.f===f),sel=C.sel&&C.sel.i===i&&C.sel.f===f;
         return '<td style="text-align:center;padding:3px 2px;border-top:1px solid var(--line);border-left:1px solid #eef1f5;'+(cmNoLab(f)?'background:#e3e7ee;':'')+(sel?'outline:2px solid #f0a500;':'')+'">'+
-          '<button type="button" data-cmt="'+i+'|'+f+'" title="'+esc(t?t.llega+' · '+t.min+' min · '+t.n+'.ª del mes':(c?(CM_ROJO[c]||CM_AZUL[c]||c):'Poner un código'))+'" style="border:0;background:none;cursor:pointer;font:inherit;font-weight:700;color:'+cmColor(c)+';padding:0;min-width:16px;min-height:16px;'+(r.man[f]?'text-decoration:underline dotted':'')+'">'+c+'</button></td>';}).join('')+
-      '<td style="padding:4px 6px;border-top:1px solid var(--line);font-size:11.5px">'+esc(cmObsTxt(r))+' <button type="button" class="btn ghost sm" data-cmobs="'+i+'" style="padding:1px 6px">✎</button></td></tr>').join('')+'</tbody></table></div>';
+          (E?'<span style="font-weight:700;color:'+cmColor(c)+';'+(r.man[f]?'text-decoration:underline dotted':'')+'">'+c+'</span>':'<button type="button" data-cmt="'+i+'|'+f+'" title="'+esc(t?t.llega+' · '+t.min+' min · '+t.n+'.ª del mes':(c?(CM_ROJO[c]||CM_AZUL[c]||c):'Poner un código'))+'" style="border:0;background:none;cursor:pointer;font:inherit;font-weight:700;color:'+cmColor(c)+';padding:0;min-width:16px;min-height:16px;'+(r.man[f]?'text-decoration:underline dotted':'')+'">'+c+'</button>')+'</td>';}).join('')+
+      '<td style="padding:4px 6px;border-top:1px solid var(--line);font-size:11.5px">'+esc(cmObsTxt(r))+(E?'':' <button type="button" class="btn ghost sm" data-cmobs="'+i+'" style="padding:1px 6px">✎</button>')+'</td></tr>').join('')+'</tbody></table></div>';
   // Panel de la casilla elegida: código a mano y, si hubo tardanza, justificarla
   if(C.sel){const r=rows[C.sel.i],f=C.sel.f,t=r&&r.tard.find(x=>x.f===f);
     if(r){const ya=(D.srv||[]).find(x=>x.tipo==='COD'&&norm(x.nombre)===norm(r.p.n)&&x.fecha===f),yaC=ya?String(ya.motivo).split('|')[0]:'',yaN=ya?String(ya.motivo).split('|').slice(1).join('|'):'';
@@ -960,7 +975,7 @@ function vControlMensual(){
 function cmFirmas(){const F=firmasJefe();return {aut:F.vb,ela:F.prep};}
 function cmDepTxt(dep){const d=titulo(dep).toUpperCase();return /^(DEPARTAMENTO|DIRECCI|ALMAC|CENTRO|TORRE|UNIDAD)/.test(d)?d:'DEPARTAMENTO DE '+d;}
 async function cmPdf(){
-  const C=R.cm,rows=C.rows,dias=cmDias(C.mes),F=cmFirmas();
+  const C=R.cm,rows=C.rows,dias=cmDias(C.mes),F=cmFirmas(),E=cmEmitido(C)||C.emitiendo||null;
   await lib('pdf');await lib('at');const lg=await logo();
   const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'letter'}),W=792;
   const enc=()=>{if(lg)doc.addImage('data:image/png;base64,'+lg,'PNG',36,22,40,40);doc.setTextColor(20,20,20);doc.setFont('helvetica','bold');doc.setFontSize(10);
@@ -999,10 +1014,15 @@ async function cmPdf(){
    'Art. 12: el jefe inmediato decide si la tardanza es justificada (solo caso fortuito o fuerza mayor general); la 4.ª tardanza del mes no puede justificarse y va al reporte mensual a Personal.',
    'Reincidencia (misma falta dentro de 3 años de una sanción en firme): con hasta 3 tardanzas en un mes, suspensión de 3 días, luego de 5 días, luego destitución; con 4 o más, suspensión de 5 días, luego destitución.',
    'Generado por el panel de RH · '+sello()+' (hora de Panamá). Datos del reloj hasta el '+(C.data.ult?fds(C.data.ult):'—')+'.'].forEach(t=>{doc.text(doc.splitTextToSize(t,W-72),36,y);y+=11;});
-  doc.save('CONTROL_MENSUAL_'+clave(C.dep)+'_'+C.mes+'.pdf');toast('PDF descargado.');
+  const np=doc.getNumberOfPages();
+  for(let k=1;k<=np;k++){doc.setPage(k);
+    if(E){doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(11,37,69);doc.text('VERSIÓN '+E.version+' · EMITIDO EL '+String(E.ts||'').toUpperCase()+' POR '+titulo(E.por||'').toUpperCase()+(E.version>1?' · REEMPLAZA LA VERSIÓN '+(E.version-1):''),W-36,600,{align:'right'});}
+    else{try{doc.setGState(new doc.GState({opacity:.13}));}catch(_){}doc.setFont('helvetica','bold');doc.setFontSize(64);doc.setTextColor(198,40,40);doc.text('BORRADOR',W/2,380,{align:'center',angle:22});
+      try{doc.setGState(new doc.GState({opacity:1}));}catch(_){}doc.setFontSize(8);doc.setTextColor(198,40,40);doc.text('BORRADOR · NO VÁLIDO PARA FIRMA: se firma la versión emitida',W-36,600,{align:'right'});}}
+  doc.save('CONTROL_MENSUAL_'+clave(C.dep)+'_'+C.mes+(E?'_v'+E.version:'_BORRADOR')+'.pdf');toast(E?'PDF de la versión '+E.version+' descargado.':'Vista previa descargada (borrador).');
 }
 async function cmExcel(){
-  const C=R.cm,rows=C.rows,dias=cmDias(C.mes),F=cmFirmas();
+  const C=R.cm,rows=C.rows,dias=cmDias(C.mes),F=cmFirmas(),E=cmEmitido(C)||null;
   await lib('xls');const wb=new window.ExcelJS.Workbook();wb.creator='Dirección Nacional de Logística';
   const ws=wb.addWorksheet('Control mensual',{pageSetup:{orientation:'landscape',paperSize:1,fitToPage:true,fitToWidth:1,fitToHeight:0}});
   const nC=dias.length+3,sol=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),borde={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
@@ -1031,7 +1051,8 @@ async function cmExcel(){
   const hr=rs.addRow(['N°','Colaborador','Cédula','TI','TJ','AI','Minutos a descontar','Sanción por tardanzas injustificadas (primera vez)','Detalle de tardanzas']);hr.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=sol('FF0B2545');});
   rows.filter(r=>r.ti||r.tj||r.ai).forEach((r,i)=>rs.addRow([i+1,titulo(r.p.n),r.p.ced||'',r.ti||null,r.tj||null,r.ai||null,r.desc||null,CM_SANCION[Math.min(r.ti,4)],r.tard.map(t=>fds(t.f)+' '+t.c+' '+t.min+' min'+(t.motivo?' ('+t.motivo+')':'')).join('; ')]));
   [5,26,13,6,6,6,12,42,70].forEach((w,i)=>rs.getColumn(i+1).width=w);
-  const buf=await wb.xlsx.writeBuffer();descargar(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'CONTROL_MENSUAL_'+clave(C.dep)+'_'+C.mes+'.xlsx');toast('Excel descargado.');
+  wb.eachSheet(w=>{w.headerFooter={oddFooter:'&L'+(E?'Versión '+E.version+' · emitido el '+E.ts+' por '+titulo(E.por||''):'BORRADOR · no válido para firma')};});
+  const buf=await wb.xlsx.writeBuffer();descargar(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'CONTROL_MENSUAL_'+clave(C.dep)+'_'+C.mes+(E?'_v'+E.version:'_BORRADOR')+'.xlsx');toast('Excel descargado.');
 }
 
 /* ── Topología de secretarias y jefes (30-dic-2026) ───────────────────
@@ -1117,7 +1138,16 @@ function empEstado(dep){
       .catch(()=>{E.L=[];E.err='Sin conexión con el servidor.';}).finally(()=>{E.cargando=false;render();});}
   return E;
 }
-const empDe=(E,n)=>(E.L||[]).filter(x=>norm(x.nombre)===norm(n)&&x.estado==='CONFIRMADO').slice(-1)[0]||null;
+const empDe=(E,n)=>{const r=(E.L||[]).filter(x=>norm(x.nombre)===norm(n)).slice(-1)[0];return r&&r.estado==='CONFIRMADO'?r:null;};
+/* El empalme es una transición: la pestaña se ve mientras el departamento tenga colaboradores sin confirmar
+   (y nunca después del 31-mar-2027). Terminado, el acta queda en Historial. */
+const EMP_FIN='2027-03-31';
+function empPendiente(dep){
+  if(sello().slice(0,10)>EMP_FIN)return false;
+  if(!dep)return nivel()==='GERENCIAL';
+  const E=empEstado(dep);if(E.dep!==dep||E.L===null)return true;   // mientras lee, se muestra
+  return gente(dep).filter(p=>!p.baja).some(p=>!empDe(E,p.n));
+}
 /* Resumen de lo capturado: sale de la ficha publicada de la persona (lo mismo que verá en Mi RH) */
 function empResumen(p){
   const P=R.pers[norm(p.jn||p.n)];if(P===undefined)return null;
@@ -1155,6 +1185,9 @@ function vEmpalme(){
 /* Barra de pasos en la ficha durante el empalme */
 function empPasos(p,P){
   const i=Math.max(0,EMP_PASOS.findIndex(x=>x[0]===R.ft)),paso=EMP_PASOS[i],E=R.empE||{},hecho=empDe(E,p.n),r=empResumen(p);
+  if(hecho)return '<div style="background:var(--good-bg);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13.5px">'+
+    '<b style="color:var(--navy)">Empalme confirmado</b><span>por '+esc(titulo(hecho.autor||''))+(hecho.ts?' el '+esc(hecho.ts):'')+'. Los saldos al corte ya no se cambian desde aquí.</span>'+
+    (nivel()==='GERENCIAL'?'<button class="btn ghost sm" type="button" id="empReab" data-n="'+esc(p.n)+'" style="margin-left:auto">Reabrir empalme</button>':'')+'</div>';
   return '<div style="background:var(--blue-soft,#e8f0fb);border-bottom:1px solid var(--line);padding:10px 14px">'+
     '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><b style="font-size:13px;color:var(--navy);margin-right:4px">EMPALME</b>'+
     EMP_PASOS.map((x,k)=>'<button type="button" data-ft="'+x[0]+'" class="btn sm '+(k===i?'pri':'ghost')+'" style="padding:4px 10px">'+(k+1)+'. '+x[1]+'</button>').join('')+
@@ -1218,6 +1251,7 @@ async function empConfirmar(){
 }
 function pdfActaEmpalme(){
   return async()=>{const G=gente(R.dep).filter(p=>!p.baja),E=R.empE||{};
+    if(G.some(p=>R.pers[norm(p.jn||p.n)]===undefined))await precargarPersonas(R.dep);   // desde Historial las fichas pueden no estar leídas
     const {doc,y}=await pdfBase('ACTA DE EMPALME · REGISTROS DE RECURSOS HUMANOS',['DEPARTAMENTO: '+R.dep.toUpperCase()+' · CORTE AL '+fds(EMP_CORTE)]);
     doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(40,40,40);
     doc.text(doc.splitTextToSize('Se deja constancia de los saldos y registros que la secretaria del departamento llevaba en forma manual, trasladados al panel de Recursos Humanos de la Dirección Nacional de Logística. Desde esta fecha, el registro de tiempo compensatorio, vacaciones, permisos del Art. 18 e incidencias se lleva en el panel y cada colaborador lo consulta en la app Mi RH.',540),36,y);
@@ -1488,6 +1522,10 @@ function histAgregar(dep){
 function vHistorial(){
   if(R.hidx===undefined||R.hidx===null){historialIdx().then(render);return '<div class="empty"><span class="spin"></span> Leyendo el historial…</div>';}
   let h='';
+  if(R.dep){const E=empEstado(R.dep),G=gente(R.dep).filter(p=>!p.baja),hechos=E.L?G.filter(p=>empDe(E,p.n)).length:null;
+    h+='<div class="card"><h2>Empalme de registros · '+esc(titulo(R.dep))+' <small>paso de lo manual a la herramienta · corte '+fds(EMP_CORTE)+'</small>'+
+      '<span style="margin-left:auto"><button class="btn ghost sm" type="button" id="empActa">Acta de empalme (PDF)</button></span></h2>'+
+      '<div style="padding:10px 14px;font-size:13.5px">'+(hechos==null?'<span class="spin"></span> Leyendo…':hechos===G.length?'Terminado: los '+G.length+' colaboradores tienen el empalme confirmado.':hechos+' de '+G.length+' colaboradores con empalme confirmado'+(empPendiente(R.dep)?' · se completa en la pestaña Empalme.':'.'))+'</div></div>';}
   if(R.hidx&&R.hidx.personas){
     const dep=R.hdep||'',G=histAgregar(dep),L=G.L,T=G.T;
     h+='<div class="card"><h2>Lo pagado y generado, ciclo por ciclo <small>'+(dep?titulo(dep):(nivel()==='JEFE'||nivel()==='SECRETARIA'?'su personal':'todo el personal'))+'</small>'+
@@ -1769,7 +1807,7 @@ function vTE(){
       '<label class="tef">Hasta<input type="date" id="teHasta" value="'+T.hasta+'"></label>'+
       '<div class="tef">Código de unidad ejecutora<span class="cods"><i>COD</i>'+cel('a1')+'<i>COD</i>'+cel('b1')+cel('b2')+'<i>COD</i>'+cel('c1')+cel('c2')+'</span></div>'+
       '<div class="tef">Correlativo del formulario<span class="seqv">Próximo: <b id="teSeq">'+(T.seq||'…')+'</b></span>'+
-        '<span class="seqf"><input id="teSeqN" maxlength="3" inputmode="numeric" placeholder="Nº"><button class="btn ghost sm" type="button" id="teFijar">Fijar Nº</button></span></div>'+
+        (nivel()==='GERENCIAL'?'<span class="seqf"><input id="teSeqN" maxlength="3" inputmode="numeric" placeholder="Nº"><button class="btn ghost sm" type="button" id="teFijar">Fijar Nº</button></span>':'')+'</div>'+
     '</div>'+
     '<div class="tebar"><input id="teBuscar" placeholder="Buscar por nombre o N° de funcionario…" value="'+esc(T.q)+'"><span id="teCont" class="tecont">'+T.sel.length+' de 5 seleccionados</span>'+
       '<button class="btn pri" type="button" id="teGen">Generar Planilla T.E.</button><button class="btn ghost" type="button" id="teLimpiar">Limpiar selección</button></div>'+
@@ -2183,6 +2221,20 @@ document.addEventListener('click',async e=>{
     encolar('v3_control_guardar',Object.assign({depto:C.dep,mes:C.mes,tipo:'COD',nombre:r.p.n,fecha:f},quitar?{anular:'1'}:{motivo:c+'|'+nota}),(quitar?'Quitó código':'Código '+c)+' · '+titulo(r.p.n)+' · '+fds(f));
     C.sel=null;render();return;}
   if(t.id==='cmRec'){R.cm.data=null;render();return;}
+  if(t.id==='cmEmit'){const C=R.cm;if(!C.data||!C.rows)return;
+    const ultDia=cmDias(C.mes).slice(-1)[0],falta=C.data.ult&&C.data.ult<ultDia;
+    if(!await dlgSi('Queda congelado tal como se ve ahora y se descarga el PDF para la firma del jefe. Después solo el jefe o la Dirección pueden reabrirlo, con un motivo, y la nueva emisión será otra versión.'+(falta?'\n\nAtención: las marcas del reloj llegan solo hasta el '+fds(C.data.ult)+'.':''),{titulo:'Emitir el control de '+cmMesTxt(C.mes).toLowerCase(),ok:'Emitir'}))return;
+    const foto=cmFoto(C,C.rows),v=((C.data.est&&C.data.est.version)||0)+1,prev=C.data.est;
+    C.data.est={emitido:true,version:v,por:R.S.nombre,ts:sello(),foto,historial:((prev&&prev.historial)||[]).concat([{accion:'EMITIDO',version:v,autor:R.S.nombre,ts:sello()}])};
+    render();conBoton(null,cmPdf);
+    gasPost('v3_control_emitir',{pin:R.pin,depto:C.dep,mes:C.mes,foto,id:uid()}).then(j=>{if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo emitir.');if(j.estado&&R.cm===C){C.data.est=j.estado;render();}toast('Control emitido: versión '+v+'.');})
+      .catch(e=>{if(R.cm===C){C.data.est=prev;render();}dlgAviso('No se pudo emitir el control: '+(e.message||'sin conexión')+'. Sigue como borrador; inténtelo de nuevo.');});
+    return;}
+  if(t.id==='cmReab'){const C=R.cm,E=cmEmitido(C);if(!E)return;
+    const m=await dlgTexto('Escriba el motivo. Quedará en el historial y en la bitácora; la próxima emisión será la versión '+(E.version+1)+'.','',{titulo:'Reabrir el control de '+cmMesTxt(C.mes).toLowerCase()+' (versión '+E.version+')',ok:'Reabrir'});
+    if(m==null)return;if(!String(m).trim()){dlgAviso('Hace falta el motivo para reabrir.');return;}
+    C.data.est={emitido:false,version:E.version,reabierto:{por:R.S.nombre,ts:sello(),motivo:String(m).trim()},historial:(C.data.est.historial||[]).concat([{accion:'REABIERTO',version:E.version,autor:R.S.nombre,ts:sello(),motivo:String(m).trim()}])};
+    encolar('v3_control_reabrir',{depto:C.dep,mes:C.mes,motivo:String(m).trim()},'Reabrió control '+C.mes);render();return;}
   if(t.id==='cmPdf'){conBoton(t,cmPdf);return;}
   if(t.id==='cmXls'){conBoton(t,cmExcel);return;}
   if(t.id==='cmTJ'||t.id==='cmTI'){const C=R.cm,r=C.rows[C.sel.i],tt=r&&r.tard.find(x=>x.f===C.sel.f);if(!tt)return;
@@ -2209,6 +2261,10 @@ document.addEventListener('click',async e=>{
   if(t.id==='empConf'){empConfirmar();return;}
   if(t.id==='empTcG'||t.id==='empA18G'||t.id==='evAdd'||d.empvacaj){empGuardarCorte(t,d);return;}
   if(t.id==='empActa'){conBoton(t,pdfActaEmpalme());return;}
+  if(t.id==='empReab'){const n=t.dataset.n,m=await dlgTexto('Escriba el motivo. Quedará en la bitácora y habrá que confirmar de nuevo el empalme de esta persona.','',{titulo:'Reabrir el empalme de '+titulo(n),ok:'Reabrir'});
+    if(m==null)return;if(!String(m).trim()){dlgAviso('Hace falta el motivo para reabrir.');return;}
+    const E=R.empE||(R.empE={L:[]});(E.L=E.L||[]).push({id:uid(),nombre:n,depto:R.dep,estado:'REABIERTO',autor:R.S.nombre,ts:sello(),nota:String(m).trim()});
+    encolar('v3_empalme_reabrir',{nombre:n,motivo:String(m).trim()},'Reabrió empalme · '+titulo(n));render();return;}
   if(d.visto){avisoVisto(String(d.visto).split(',').filter(Boolean));return;}
   if(t.id==='preRec'){preCargar(true);return;}
   if(d.cancelfix){delete R.open[d.cancelfix];render();return;}

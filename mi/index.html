@@ -64,9 +64,14 @@ details.cyc>summary::-webkit-details-marker{display:none}details.cyc>summary::be
 .fld input,.fld select,.fld textarea{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);width:100%}
 .fld textarea{min-height:76px;resize:vertical}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.chips button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 12px;font-size:14px;cursor:pointer;text-align:left}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.chips button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 6px 10px;font-size:13px;line-height:1.25;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;color:var(--ink,inherit);min-height:84px;justify-content:center}
+.chips button .iso{width:30px;height:30px;border-radius:10px;background:var(--blue-soft);color:var(--blue);display:flex;align-items:center;justify-content:center}
+.chips button .iso svg{width:19px;height:19px}
 .chips button.on{border-color:var(--blue);background:var(--blue-soft);color:var(--blue);font-weight:600}
+.chips button.on .iso{background:var(--blue);color:#fff}
+.iso-t{display:inline-flex;width:22px;height:22px;vertical-align:-5px;margin-right:6px;color:var(--blue)}.iso-t svg{width:22px;height:22px}
+.iso-l{display:inline-flex;width:30px;height:30px;flex:none;border-radius:10px;background:var(--blue-soft);color:var(--blue);align-items:center;justify-content:center}.iso-l svg{width:18px;height:18px}
 .foto{display:flex;gap:10px;align-items:center}.foto img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:6}
 .nav button{border:0;background:none;padding:9px 2px 8px;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
@@ -116,18 +121,18 @@ const CEDIS=[[-79.4300929,9.0558097],[-79.4293043,9.0563342],[-79.4290468,9.0564
 const REG={tol:30,prec:50,radio:300};
 /* Trámites. «sol»: solicitudes con volante para la firma del jefe inmediato. «av»: avisos (no llevan volante). */
 const AVISOS=[
-  {id:'pedir permiso art. 18',g:'sol',t:'Permiso del Art. 18',ico:'⏱',campos:['fecha','desde','horas'],volante:'salida',
+  {id:'pedir permiso art. 18',g:'sol',t:'Permiso del Art. 18',ico:'art18',campos:['fecha','desde','horas'],volante:'salida',
    ayuda:'Hasta 8 horas cada cuatro meses; lo concede su jefe inmediato. Es aparte del tiempo compensatorio.'},
-  {id:'pedir tiempo compensatorio',g:'sol',t:'Tiempo compensatorio',ico:'⌛',campos:['fecha','desde','horas'],volante:'salida',
+  {id:'pedir tiempo compensatorio',g:'sol',t:'Tiempo compensatorio',ico:'tc',campos:['fecha','desde','horas'],volante:'salida',
    ayuda:'Se descuenta de sus horas vigentes cuando RH lo registra.'},
-  {id:'pedir vacaciones',g:'sol',t:'Vacaciones',ico:'🏖',campos:['fecha','hasta'],volante:'vacaciones',
+  {id:'pedir vacaciones',g:'sol',t:'Vacaciones',ico:'vac',campos:['fecha','hasta'],volante:'vacaciones',
    ayuda:'Las vacaciones empiezan en día hábil; si se fraccionan, cada parte es de al menos 7 días (Art. 43 y 44 del reglamento).'},
-  {id:'llegaré tarde',g:'av',t:'Llegaré tarde',ico:'🚦',campos:['fecha','hora'],etHora:'Llego a las'},
-  {id:'no podré asistir',g:'av',t:'No podré asistir',ico:'🏠',campos:['fecha','hasta'],foto:'certificado',
+  {id:'llegaré tarde',g:'av',t:'Llegaré tarde',ico:'tarde',campos:['fecha','hora'],etHora:'Llego a las'},
+  {id:'no podré asistir',g:'av',t:'No podré asistir',ico:'falta',campos:['fecha','hasta'],foto:'certificado',
    ayuda:'Avise dentro de las 2 primeras horas de su horario (Art. 16). Si es por enfermedad de más de un día, o cae lunes, viernes o junto a un feriado, entregue el certificado de incapacidad a su jefe dentro de los 2 días hábiles después de volver.'},
-  {id:'saldré antes',g:'av',t:'Saldré antes',ico:'🚪',campos:['fecha','hora'],etHora:'Salgo a las'},
-  {id:'cita médica',g:'av',t:'Cita médica',ico:'🩺',campos:['fecha','hora'],etHora:'Hora de la cita',foto:'constancia',ayuda:'Al volver, entregue a su jefe la constancia de asistencia firmada por quien lo atendió (Art. 17).'},
-  {id:'otro',g:'av',t:'Otro',ico:'✉',campos:['fecha'],notaObl:true}];
+  {id:'saldré antes',g:'av',t:'Saldré antes',ico:'antes',campos:['fecha','hora'],etHora:'Salgo a las'},
+  {id:'cita médica',g:'av',t:'Cita médica',ico:'cita',campos:['fecha','hora'],etHora:'Hora de la cita',foto:'constancia',ayuda:'Al volver, entregue a su jefe la constancia de asistencia firmada por quien lo atendió (Art. 17).'},
+  {id:'otro',g:'av',t:'Otro',ico:'otro',campos:['fecha'],notaObl:true}];
 
 const $=id=>document.getElementById(id);
 function temaAplicar(t){document.documentElement.dataset.tema=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='oscuro'?'#0b1320':'#0B1F3A';}
@@ -337,6 +342,16 @@ function hoja(html){let s=$('hoja');if(!s){s=document.createElement('div');s.id=
 function cerrarHoja(){const s=$('hoja');if(s)s.remove();}
 
 /* ── Vistas ── */
+/* Isotipos de línea para los trámites (sin emojis) */
+const ISO=(()=>{const w=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';return {
+  art18:w('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>'),
+  tc:w('<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/>'),
+  vac:w('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M8.5 15l2.2 2.2L15.5 13"/>'),
+  tarde:w('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M19.5 4.5l1.5-1.5M3 3l1.5 1.5"/>'),
+  falta:w('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M9.5 13.5l5 5M14.5 13.5l-5 5"/>'),
+  antes:w('<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>'),
+  cita:w('<path d="M6 3v6a4 4 0 008 0V3"/><path d="M10 13v3a4 4 0 008 0v-2"/><circle cx="18" cy="12" r="2"/>'),
+  otro:w('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>')};})();
 const ICO={hoy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/></svg>',
   mt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   av:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>',
@@ -508,12 +523,12 @@ function contexto(T,F){
 }
 function vAvisos(){
   const F=S.form,T=AVISOS.find(a=>a.id===F.tipo);
-  const chip=a=>'<button type="button" data-av="'+esc(a.id)+'" class="'+(F.tipo===a.id?'on':'')+'"><span style="margin-right:6px">'+a.ico+'</span>'+a.t+'</button>';
+  const chip=a=>'<button type="button" data-av="'+esc(a.id)+'" class="'+(F.tipo===a.id?'on':'')+'"><span class="iso">'+(ISO[a.ico]||ISO.otro)+'</span><span>'+a.t+'</span></button>';
   let h='<div class="card"><h2>Solicitar <small>con volante para la firma de su jefe</small></h2><div class="chips">'+AVISOS.filter(a=>a.g==='sol').map(chip).join('')+'</div>'+
     '<h2 style="margin-top:4px">Avisar <small>llega a su secretaria y a su jefe</small></h2><div class="chips" style="margin-bottom:0">'+AVISOS.filter(a=>a.g==='av').map(chip).join('')+'</div></div>';
   if(T){const c=T.campos,hy=hoy(),ctx=contexto(T,F),bloq=ctx.some(x=>x.bloq);
     let fin='';if(c.indexOf('desde')>=0&&hmm(F.desde||'07:30')!=null&&+F.horas>0)fin=mmh(hmm(F.desde||'07:30')+Math.round(+F.horas*60));
-    h+='<div class="card"><h2>'+T.ico+' '+T.t+'</h2>'+(T.ayuda?'<p class="muted small" style="margin:0 0 12px">'+T.ayuda+'</p>':'')+
+    h+='<div class="card"><h2><span class="iso-t">'+(ISO[T.ico]||ISO.otro)+'</span>'+T.t+'</h2>'+(T.ayuda?'<p class="muted small" style="margin:0 0 12px">'+T.ayuda+'</p>':'')+
       (c.indexOf('hasta')>=0?'<div class="row2"><div class="fld"><label>'+(T.id==='pedir vacaciones'?'Desde':'Desde el')+'</label><input type="date" id="fFecha" value="'+(F.fecha||hy)+'"></div><div class="fld"><label>Hasta'+(T.id==='no podré asistir'?' (opcional)':'')+'</label><input type="date" id="fHasta" value="'+(F.hasta||'')+'"></div></div>':
        '<div class="row2"><div class="fld"><label>Fecha</label><input type="date" id="fFecha" value="'+(F.fecha||hy)+'"></div>'+
        (c.indexOf('hora')>=0?'<div class="fld"><label>'+(T.etHora||'Hora')+'</label><input type="time" id="fHora" value="'+(F.hora||'')+'"></div>':'<div></div>')+'</div>')+
@@ -525,12 +540,12 @@ function vAvisos(){
       '<button class="btn pri block" id="bAviso" style="margin-top:12px"'+(bloq?' disabled':'')+'>'+(T.g==='sol'?'Enviar solicitud y generar volante':'Enviar aviso')+'</button>'+
       (T.g==='sol'?'<p class="muted small" style="margin:8px 0 0">La solicitud llega al panel de RH. El volante (PDF) se imprime o se comparte para que su jefe inmediato lo firme.</p>':'')+'</div>';}
   const A=S.avisos.slice().sort((a,b)=>String(b.ts||'').localeCompare(String(a.ts||'')));
-  const fila=a=>{const T2=AVISOS.find(x=>x.id===a.tipo)||{t:titulo(a.tipo),ico:'✉',g:'av'};
+  const fila=a=>{const T2=AVISOS.find(x=>x.id===a.tipo)||{t:titulo(a.tipo),ico:'otro',g:'av'};
     const det=[a.fecha?fcorta(a.fecha)+(a.hasta?' al '+fcorta(a.hasta):''):'',a.hora?hora12(a.hora):'',a.horas?a.horas+' h':''].filter(Boolean).join(' · ');
     const env=a.local||S.cola.some(c=>c.id===a.id);
     const pasos='<div class="small" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="tag '+(env?'t-blue':'t-ok')+'">'+(env?'Enviando…':'Enviado '+esc(String(a.ts||'').slice(8,10)+'/'+String(a.ts||'').slice(5,7)+' '+String(a.ts||'').slice(11,16)))+'</span><span class="muted">→</span>'+
       (a.estado==='VISTO'?'<span class="tag t-ok">Visto'+(a.visto_por?' por '+esc(titulo(a.visto_por)):'')+'</span>':a.estado==='ERROR'?'<span class="tag t-bad">No se envió</span>':'<span class="tag t-gr">Por ver</span>')+'</div>';
-    return '<li style="align-items:flex-start"><span style="font-size:20px;line-height:1">'+T2.ico+'</span><span class="x"><b>'+esc(T2.t)+'</b><small>'+esc(det)+(a.nota?' · '+esc(a.nota):'')+(a.error?' · '+esc(a.error):'')+'</small>'+pasos+'</span>'+
+    return '<li style="align-items:flex-start"><span class="iso-l">'+(ISO[T2.ico]||ISO.otro)+'</span><span class="x"><b>'+esc(T2.t)+'</b><small>'+esc(det)+(a.nota?' · '+esc(a.nota):'')+(a.error?' · '+esc(a.error):'')+'</small>'+pasos+'</span>'+
       (T2.g==='sol'?'<button class="btn ghost" style="padding:7px 10px;font-size:12.5px" data-volante="'+esc(a.id)+'">Volante</button>':'')+'</li>';};
   h+='<div class="card"><h2>Mis trámites <small>últimos 45 días</small></h2>'+(A.length?'<ul class="lista">'+A.map(fila).join('')+'</ul>':'<div class="empty">Aún no ha enviado trámites.</div>')+'</div>';
   return h;
