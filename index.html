@@ -334,7 +334,7 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
     <button class="btn pri" type="submit" id="bPinN">Guardar mi PIN y entrar</button>
     </div>
     <div class="err" id="lErr"></div>
-    <small>Cada persona ve solo el personal que le corresponde. <a href="./videos/tutorial_rh.html" target="_blank" rel="noopener">Ver video tutorial</a></small>
+    <small>Cada persona ve solo el personal que le corresponde. <a href="./videos/tutorial_rh.html" target="_blank" rel="noopener">Ver video tutorial</a> · <a href="./videos/tutorial_secretarias.html" target="_blank" rel="noopener">Guía de la secretaria</a></small>
   </form>
 </section>
 
@@ -355,6 +355,7 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
         <button type="button" id="mRecargar">⟳ Volver a leer los datos<small>Trae lo último publicado</small></button>
         <button type="button" id="mPin">Cambiar mi PIN<small>4 dígitos que solo usted conozca</small></button>
         <a href="./videos/tutorial_rh.html" target="_blank" rel="noopener">▶ Video tutorial<small>Cómo se usa el panel y Mi RH · 6 min</small></a>
+        <a href="./videos/tutorial_secretarias.html" target="_blank" rel="noopener">▶ Guía de la secretaria<small>Entrenamiento paso a paso · video</small></a>
         <a href="./mi/" target="_blank" rel="noopener">↗ Mi RH<small>App del colaborador: presencia, sus tiempos y avisos</small></a>
         <a href="./panel_anterior.html" target="_blank" rel="noopener" id="mAnterior" hidden>↗ Panel anterior<small>Discrepancias, Yarvis y herramientas de RH</small></a>
       </div>
@@ -2225,7 +2226,7 @@ function solEnviar(f){
 const solEstTag=o=>o.estado==='POR_APROBAR'?'<span class="tag t-rev">Por aprobar</span>':o.estado==='APROBADA'?'<span class="tag t-ok">Aprobada</span>':'<span class="tag t-bad">Rechazada</span>';
 function solCard(dep){
   const P=solPend(dep),H=solP().filter(o=>o.depto===dep&&o.estado!=='POR_APROBAR').slice(0,5),fid='sol_'+clave(dep),ro=soloLectura();
-  if(ro&&!P.length)return '';
+  if((ro&&!P.length)||esPar(dep))return '';
   return '<div class="card"><h2>Altas y bajas de personal <small>'+(P.length?P.length+' por aprobar':'para sumar a alguien que no está en el padrón')+'</small>'+(ro||apruebaP()?'':'<button class="btn ghost sm" type="button" data-abrir="'+fid+'">'+(R.open[fid]?'Cerrar':'Solicitar alta')+'</button>')+'</h2>'+
     (R.open[fid]?'<div style="padding:10px 14px">'+solForm(fid,dep,{})+'</div>':'')+
     (P.length||H.length?'<table><tbody>'+P.concat(H).map(o=>'<tr><td><b>'+esc(titulo(o.nombre))+'</b><span class="wl">'+esc([o.tipo==='ALTA'?'Alta':'Baja',o.cedula,o.cargo].filter(Boolean).join(' · '))+'</span></td><td>'+esc(o.motivo||'')+'</td><td>'+solEstTag(o)+'<span class="wl">'+esc(o.estado==='POR_APROBAR'?'pidió '+titulo(o.solicito||'')+' · '+String(o.ts||'').slice(0,16):titulo(String(o.reviso||'').split(' · ')[0])+(o.nota?' · '+o.nota:''))+'</span></td></tr>').join('')+'</tbody></table>':'')+'</div>';
