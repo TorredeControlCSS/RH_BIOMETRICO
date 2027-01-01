@@ -83,6 +83,10 @@ details.cyc>summary::-webkit-details-marker{display:none}details.cyc>summary::be
 .pinwrap h1{margin:0;font-size:22px}.pinwrap p{margin:6px 0 18px;color:#a9b8cc;font-size:14px}
 .dots{display:flex;gap:14px;margin-bottom:18px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid #a9b8cc}.dots i.on{background:var(--gold);border-color:var(--gold)}
 .keys{display:grid;grid-template-columns:repeat(3,76px);gap:12px}
+.cedbox{width:100%;max-width:264px;margin:0 0 16px}.cedbox label{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#a9b8cc;margin-bottom:6px;text-align:left}
+.cedbox input{width:100%;box-sizing:border-box;font:inherit;font-size:19px;text-align:center;padding:11px 12px;border-radius:12px;border:1px solid #3a5376;background:#10294a;color:#fff}
+.cedbox input:focus{outline:none;border-color:var(--gold)}.cedbox .ya{display:flex;justify-content:space-between;align-items:center;background:#10294a;border-radius:12px;padding:10px 12px;font-size:16px}
+.cedbox .ya button{background:none;border:0;color:#FFD34D;font:inherit;font-size:13px;cursor:pointer}
 .keys button{height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:24px;font-weight:600;cursor:pointer}
 .keys button:active{background:rgba(255,255,255,.25)}.keys button.x{background:none;font-size:15px}
 .pinmsg{min-height:22px;margin-top:14px;font-size:13.5px;color:var(--gold)}
@@ -213,15 +217,42 @@ function pintarSync(){const e=$('sync');if(!e)return;const n=S.cola.length;
   else{e.className='sync';e.textContent='Todo enviado';}}
 
 /* ── Entrada con PIN ── */
+/* Entrada con cédula + PIN (1-ene-2027). La primera vez, o con un código temporal de la secretaria, se crea el PIN personal. */
+S.paso='pin';S.ced=TABLET?'':(LS.get('mirh_ced','')||'');S.tmp='';S.pin1='';
 function vPin(msg){
   document.body.style.background='#0B1F3A';
-  $('app').innerHTML='<div class="pinwrap"><img src="../icons/icon-192.png" alt=""><h1>Mi RH</h1><p>Dirección Nacional de Logística · CEDIS Panamá<br>'+(TABLET?'<b style="color:#FFD34D">Tablet compartida · '+esc(TABLET)+'</b><br>Entre solo con su propio PIN':'Escriba su PIN de 4 dígitos')+'</p>'+
+  const crear=S.paso==='nuevo1'||S.paso==='nuevo2';
+  const tit=crear?(S.paso==='nuevo1'?'<b style="color:#fff">Cree su PIN personal</b><br>4 dígitos que solo usted conozca. No use los últimos de su cédula ni 1234.':'<b style="color:#fff">Repita su PIN nuevo</b>'):
+    (TABLET?'<b style="color:#FFD34D">Tablet compartida · '+esc(TABLET)+'</b><br>Entre solo con su cédula y su PIN':'Entre con su cédula y su PIN');
+  const ced=crear?'':'<div class="cedbox">'+(S.ced&&!TABLET&&S.paso!=='cedEdit'?'<div class="ya"><span>Cédula '+esc(S.ced)+'</span><button type="button" id="bCedOtra">Cambiar</button></div>':
+    '<label for="cedIn">Cédula</label><input id="cedIn" autocomplete="username" placeholder="8-123-4567" value="'+esc(S.ced)+'">')+'</div>';
+  $('app').innerHTML='<div class="pinwrap"><img src="../icons/icon-192.png" alt=""><h1>Mi RH</h1><p>'+(crear?'':'Dirección Nacional de Logística · CEDIS Panamá<br>')+tit+'</p>'+ced+
     '<div class="dots">'+[0,1,2,3].map(i=>'<i class="'+(S.pin.length>i?'on':'')+'"></i>').join('')+'</div>'+
     '<div class="keys">'+[1,2,3,4,5,6,7,8,9].map(n=>'<button type="button" data-k="'+n+'">'+n+'</button>').join('')+'<button type="button" class="x" data-k="x">Borrar</button><button type="button" data-k="0">0</button><span></span></div>'+
-    '<div class="pinmsg" id="pinmsg">'+(msg||'')+'</div><p class="small" style="margin-top:22px">¿No tiene PIN? Pídalo a su secretaria o a RH.</p><p class="small" style="margin-top:8px"><a href="../videos/tutorial_rh.html#mi" target="_blank" rel="noopener" style="color:#FFD34D">▶ Ver video tutorial</a></p></div>';
+    '<div class="pinmsg" id="pinmsg">'+(msg||'')+'</div>'+(crear&&S.ses?'<button type="button" id="bPinCancel" style="margin-top:14px;background:none;border:1px solid #3a5376;color:#fff;border-radius:10px;padding:8px 16px;font:inherit">Cancelar</button>':'')+'<p class="small" style="margin-top:22px">'+(crear?'Su PIN es personal e intransferible.':'¿Primera vez? Use el PIN que le dieron y luego cree el suyo.<br>¿Olvidó su PIN? Pida a su secretaria un código temporal.')+'</p><p class="small" style="margin-top:8px"><a href="../videos/tutorial_rh.html#mi" target="_blank" rel="noopener" style="color:#FFD34D">▶ Ver video tutorial</a></p></div>';
 }
-async function entrar(){
-  const pin=S.pin;$('pinmsg').innerHTML='<span class="spin"></span> Verificando… la primera vez puede tardar unos segundos';
+function cedActual(){const i=$('cedIn');if(i)S.ced=i.value.trim();return S.ced;}
+async function pinCompleto(){
+  if(S.paso==='nuevo1'){S.pin1=S.pin;S.pin='';S.paso='nuevo2';vPin();return;}
+  if(S.paso==='nuevo2'){const a=S.pin1,b=S.pinUlt;S.pin='';
+    if(b!==a){S.paso='nuevo1';S.pin1='';vPin('Los dos PIN no coinciden. Escríbalo de nuevo.');return;}
+    vPin('<span class="spin"></span> Guardando su PIN…');
+    try{const j=await gas('v3_pin_crear',{pin:S.tmp,nuevo:a},45000);
+      if(!j||!j.ok){S.paso=/venci/.test((j&&j.error)||'')?'pin':'nuevo1';S.pin1='';vPin(esc((j&&j.error)||'No se pudo guardar.'));return;}
+      S.tmp='';S.pin1='';S.paso='pin';toast('Listo: su PIN personal quedó guardado.');entrar(j.token);
+    }catch(_){S.paso='nuevo1';vPin('Sin conexión con el servidor. Intente de nuevo.');}return;}
+  const ced=cedActual(),pin=S.pin;
+  if(!ced){S.pin='';vPin('Escriba primero su cédula.');const i=$('cedIn');if(i)i.focus();return;}
+  $('pinmsg').innerHTML='<span class="spin"></span> Verificando…';
+  try{const j=await gas('v3_entrar',{cedula:ced,pin},45000);S.pin='';
+    if(!j||!j.ok){vPin(esc((j&&j.error)||'No se pudo verificar.'));return;}
+    if(!TABLET)LS.set('mirh_ced',ced);
+    if(j.cambiar){S.tmp=j.token;S.paso='nuevo1';vPin(esc(titulo(j.nombre||'').split(' ')[0])+', ahora cree su PIN personal.');return;}
+    entrar(j.token);
+  }catch(_){S.pin='';vPin('Sin conexión con el servidor. Intente de nuevo.');}
+}
+async function entrar(tk){
+  const pin=tk;if($('pinmsg'))$('pinmsg').innerHTML='<span class="spin"></span> Entrando…';
   try{const j=await gas('v3_app_login',{pin},45000);
     if(!j||!j.ok){S.pin='';vPin(esc((j&&j.error)||'No se pudo verificar.'));return;}
     S.ses={pin,nombre:j.nombre,cedula:j.cedula,cargo:j.cargo,depto:j.depto,num:j.num,ts:ahoraPA()};if(!TABLET)LS.set('mirh_s',S.ses);else{S.marcas={fecha:hoy(),L:[]};S.avisos=[];S.tab='hoy';}
@@ -242,10 +273,10 @@ async function refrescarSesion(){if(!S.ses||refrescando)return;refrescando=true;
   try{const j=await gas('v3_app_login',{pin:pinSes},45000);
     if(!S.ses||S.ses.pin!==pinSes)return;   // en la tablet ya entró otra persona
     if(j&&j.ok){Object.assign(S.ses,{nombre:j.nombre,cedula:j.cedula,cargo:j.cargo,depto:j.depto,num:j.num});if(!TABLET)LS.set('mirh_s',S.ses);aplicarServidor(j);render();}
-    else if(j&&/PIN/.test(j.error||'')){toast('Su PIN cambió o ya no está activo. Entre de nuevo.',5000);salir();}
+    else if(j&&(j.sesion||/PIN/.test(j.error||''))){toast(j.sesion?j.error:'Su PIN cambió o ya no está activo. Entre de nuevo.',6000);salir();}
   }catch(_){}finally{refrescando=false;}}
 function salir(){LS.del('mirh_s');S.ses=null;S.pers=undefined;S.hidx=undefined;S.ciclos={};S.pin='';
-  if(TABLET){clearTimeout(salir.t);S.marcas={fecha:hoy(),L:[]};S.avisos=[];S.form={tipo:null};S.foto='';S.tab='hoy';LS.del('mirh_marcas');LS.del('mirh_avisos');cerrarHoja();}
+  if(TABLET){S.ced='';S.paso='pin';clearTimeout(salir.t);S.marcas={fecha:hoy(),L:[]};S.avisos=[];S.form={tipo:null};S.foto='';S.tab='hoy';LS.del('mirh_marcas');LS.del('mirh_avisos');cerrarHoja();}
   vPin();}
 /* En la tablet, 60 s sin tocar la pantalla cierran la sesión */
 function tabletTocar(){if(!TABLET||!S.ses)return;clearTimeout(tabletTocar.t);tabletTocar.t=setTimeout(()=>{if(S.ses){salir();}},60000);}
@@ -388,7 +419,7 @@ function vHoy(){
     '<button class="tile" data-ir="vac"><small>Vacaciones</small><b>'+(va&&va.ok?va.total_disponibles:P===undefined?'…':'—')+'</b><span>días disponibles</span></button>'+
     '<button class="tile" data-ir="inc"><small>Incidencias</small><b>'+(P&&P.incidencias&&P.incidencias.ok?incCiclo(P.incidencias,c0):P===undefined?'…':'—')+'</b><span>en el ciclo '+(c0?fds(c0.from).slice(0,5)+'–'+fds(c0.to).slice(0,5):'')+'</span></button></div>';
   if(c0)h+='<p class="muted small" style="text-align:center;margin-top:12px">Datos del reloj publicados el '+esc(String(c0.publicado||'').slice(0,10).split('-').reverse().join('/'))+' · ciclo '+fds(c0.from)+' al '+fds(c0.to)+'</p>';
-  h+='<p style="text-align:center;margin-top:16px"><a class="btn ghost" href="../videos/tutorial_rh.html#mi" target="_blank" rel="noopener" style="text-decoration:none;margin-right:8px">▶ Video tutorial</a><button class="btn ghost" id="bSalir">Salir de Mi RH</button></p>';
+  h+='<p style="text-align:center;margin-top:16px"><a class="btn ghost" href="../videos/tutorial_rh.html#mi" target="_blank" rel="noopener" style="text-decoration:none;margin-right:8px">▶ Video tutorial</a><button class="btn ghost" id="bSalir">Salir de Mi RH</button></p>'+(TABLET?'':'<p style="text-align:center;margin-top:6px"><button class="btn ghost" id="bMiPin" style="border:0;font-size:13px">Cambiar mi PIN</button></p>');
   return h;
 }
 function incCiclo(I,c){if(!c)return (I.incidencias||[]).length;return (I.incidencias||[]).filter(x=>x.fecha>=c.from&&x.fecha<=c.to).length;}
@@ -636,7 +667,10 @@ function vHist(){
 /* ── Eventos ── */
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button,[data-k]');if(!t)return;const d=t.dataset;
-  if(d.k!=null){if(d.k==='x')S.pin=S.pin.slice(0,-1);else if(S.pin.length<4)S.pin+=d.k;vPin();if(S.pin.length===4)entrar();return;}
+  if(t.id==='bMiPin'){S.tmp=S.ses.pin;S.paso='nuevo1';S.pin='';vPin();return;}
+  if(t.id==='bPinCancel'){S.tmp='';S.paso='pin';S.pin='';document.body.style.background='';render();return;}
+  if(t.id==='bCedOtra'){S.paso='cedEdit';vPin();const i=$('cedIn');if(i){i.focus();i.select();}return;}
+  if(d.k!=null){cedActual();if(S.paso==='cedEdit')S.paso='pin';if(d.k==='x')S.pin=S.pin.slice(0,-1);else if(S.pin.length<4)S.pin+=d.k;S.pinUlt=S.pin;vPin();if(S.pin.length===4)pinCompleto();return;}
   if(d.tab){S.tab=d.tab;window.scrollTo(0,0);render();return;}
   if(d.ir){S.tab='mt';S.mt=d.ir;window.scrollTo(0,0);render();return;}
   if(d.mt){S.mt=d.mt;render();return;}

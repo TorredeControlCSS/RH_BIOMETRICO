@@ -26,6 +26,9 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}button{c
 .login input:focus{outline:none;border-color:var(--blue)}
 .login .btn{width:100%;justify-content:center;margin-top:14px;padding:14px;font-size:17px}
 .login .err{color:var(--bad);font-size:14px;min-height:20px;margin-top:10px}
+.login input.ced{font-size:19px;letter-spacing:.04em;font-family:inherit;margin-bottom:10px}
+.login .lab{display:block;text-align:left;font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 2px 4px;text-transform:uppercase;letter-spacing:.04em}
+.login .olv{display:block;margin-top:12px;font-size:13px;color:var(--muted);line-height:1.4}
 .login small{display:block;margin-top:14px;color:var(--muted);font-size:12px}
 /* Barra */
 header{background:var(--navy);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:10}
@@ -316,9 +319,20 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
   <form id="fLogin" autocomplete="off">
     <img src="./icons/icon-192.png" alt="">
     <h1>Recursos Humanos · DINALOG</h1>
-    <p>Escriba su PIN para entrar</p>
-    <input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="PIN">
+    <div id="lPaso1">
+    <p>Entre con su cédula y su PIN personal</p>
+    <label class="lab" for="ced">Cédula</label><input id="ced" class="ced" autocomplete="username" placeholder="8-123-4567" aria-label="Cédula">
+    <label class="lab" for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" aria-label="PIN">
     <button class="btn pri" type="submit" id="bLogin">Entrar</button>
+    <span class="olv">¿Primera vez? Use el PIN que le dieron y el sistema le pedirá crear uno propio.<br>¿Olvidó su PIN? Pida a su secretaria o a la Dirección un código temporal.</span>
+    </div>
+    <div id="lPaso2" hidden>
+    <p id="lHola"><b>Cree su PIN personal</b></p>
+    <p style="font-size:13.5px;color:var(--muted);margin-top:-4px">4 dígitos que solo usted conozca. No use los últimos de su cédula ni 1234.</p>
+    <label class="lab" for="pinN1">PIN nuevo</label><input id="pinN1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">
+    <label class="lab" for="pinN2">Repítalo</label><input id="pinN2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password">
+    <button class="btn pri" type="submit" id="bPinN">Guardar mi PIN y entrar</button>
+    </div>
     <div class="err" id="lErr"></div>
     <small>Cada persona ve solo el personal que le corresponde. <a href="./videos/tutorial_rh.html" target="_blank" rel="noopener">Ver video tutorial</a></small>
   </form>
@@ -339,6 +353,7 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
         <button type="button" id="mInstalar" hidden>⬇ Instalar en este equipo<small>Se abre como aplicación</small></button>
         <button type="button" id="mSalir" class="solomovil">Salir<small>Cerrar la sesión en este equipo</small></button>
         <button type="button" id="mRecargar">⟳ Volver a leer los datos<small>Trae lo último publicado</small></button>
+        <button type="button" id="mPin">Cambiar mi PIN<small>4 dígitos que solo usted conozca</small></button>
         <a href="./videos/tutorial_rh.html" target="_blank" rel="noopener">▶ Video tutorial<small>Cómo se usa el panel y Mi RH · 6 min</small></a>
         <a href="./mi/" target="_blank" rel="noopener">↗ Mi RH<small>App del colaborador: presencia, sus tiempos y avisos</small></a>
         <a href="./panel_anterior.html" target="_blank" rel="noopener" id="mAnterior" hidden>↗ Panel anterior<small>Discrepancias, Yarvis y herramientas de RH</small></a>
@@ -517,7 +532,32 @@ function guardarSesion(){ssSet(SS_SES,{pin:R.pin,S:R.S,est:R.est,nov:R.nov,bit:R
    en el equipo: llega con la confirmación. «Salir» borra lo guardado. */
 const SES_TTL=12*3600*1000;
 async function pinClave(pin){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('rh3·'+pin));return 'rh3_ses_'+[...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('');}catch(_){return null;}}
-function recordarSesion(k){if(!k)return;const S=JSON.parse(JSON.stringify(R.S));Object.keys(S.personas||{}).forEach(d=>S.personas[d].forEach(x=>{delete x.sal;}));lsSet(k,{t:Date.now(),S:S,est:R.est,nov:R.nov,bit:R.bit});lsSet('rh3_ult',k);}
+function recordarSesion(k){if(!k)return;try{Object.keys(localStorage).filter(x=>/^rh3_ses_/.test(x)&&x!==k).forEach(x=>localStorage.removeItem(x));}catch(_){}const S=JSON.parse(JSON.stringify(R.S));Object.keys(S.personas||{}).forEach(d=>S.personas[d].forEach(x=>{delete x.sal;}));lsSet(k,{t:Date.now(),S:S,est:R.est,nov:R.nov,bit:R.bit});lsSet('rh3_ult',k);}
+/* Entrada con cédula + PIN (1-ene-2027): el servidor devuelve una sesión firmada que reemplaza al PIN.
+   La primera vez (o con un código temporal) pide crear el PIN personal. */
+let pinTmp='';
+async function entrarCed(ced,pin){
+  $('bLogin').disabled=true;$('lErr').innerHTML='<span class="spin"></span> Verificando…';
+  try{const j=await gas('v3_entrar',{cedula:ced,pin},30000);
+    if(!j||!j.ok){$('lErr').textContent=(j&&j.error)||'No se pudo entrar.';return;}
+    lsSet('rh3_ced',ced);
+    if(j.cambiar){pinTmp=j.token;$('lPaso1').hidden=true;$('lPaso2').hidden=false;$('lErr').textContent='';
+      $('lHola').innerHTML='<b>'+esc(titulo(j.nombre||''))+', cree su PIN personal</b>';$('pinN1').focus();return;}
+    $('bLogin').disabled=false;await entrar(j.token);
+  }catch(e){$('lErr').textContent='Sin conexión con el servidor. Intente de nuevo.';}
+  finally{$('bLogin').disabled=false;}
+}
+async function crearPin(){
+  const a=$('pinN1').value.replace(/\D/g,''),b=$('pinN2').value.replace(/\D/g,'');
+  if(a.length!==4){$('lErr').textContent='El PIN debe tener 4 dígitos.';return;}
+  if(a!==b){$('lErr').textContent='Los dos PIN no coinciden.';$('pinN2').value='';$('pinN2').focus();return;}
+  $('bPinN').disabled=true;$('lErr').innerHTML='<span class="spin"></span> Guardando…';
+  try{const j=await gas('v3_pin_crear',{pin:pinTmp,nuevo:a},30000);
+    if(!j||!j.ok){$('lErr').textContent=(j&&j.error)||'No se pudo guardar.';if(/venci/.test((j&&j.error)||'')){$('lPaso2').hidden=true;$('lPaso1').hidden=false;}return;}
+    pinTmp='';toast('Listo: su PIN personal quedó guardado.');await entrar(j.token);
+  }catch(e){$('lErr').textContent='Sin conexión con el servidor. Intente de nuevo.';}
+  finally{$('bPinN').disabled=false;}
+}
 async function entrar(pin){
   $('bLogin').disabled=true;$('lErr').innerHTML='<span class="spin"></span> Verificando…';
   try{
@@ -546,7 +586,7 @@ async function refrescarSesion(){
   const cs=cicloSes();
   try{const j=await gas('v3_session',{pin:R.pin,ciclo:cs},30000);
     if(j&&j.ok){j.reabiertos=conReabrirPend(j.reabiertos);R.sesCiclo=cs;R.S=j;R.gidx=null;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];guardarSesion();if(R.recordada)recordarSesion(R.recordada);render();}
-    else if(j&&j.error&&/PIN|acceso/i.test(j.error)){toast(j.error,6000);ssSet(SS_SES,null);try{if(R.recordada)localStorage.removeItem(R.recordada);}catch(_){}setTimeout(()=>location.reload(),2500);}
+    else if(j&&j.error&&(j.sesion||/PIN|acceso/i.test(j.error))){toast(j.error,6000);ssSet(SS_SES,null);try{if(R.recordada)localStorage.removeItem(R.recordada);}catch(_){}setTimeout(()=>location.reload(),2500);}
   }catch(_){}
 }
 
@@ -1377,7 +1417,7 @@ function vFicha(){
   else if(R.ft==='hst')cuerpo=fHistorial(p,P);
   else{cuerpo='<div id="legSlot"></div>';const e=p.jn||p.n,f=R.ft;Promise.resolve().then(()=>legMontar(e,f));}
   return '<div class="card"><div class="fhead"><div><button class="btn ghost sm" type="button" id="volver">← Volver</button></div>'+
-    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>Período: '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small>'+(!soloLectura()&&!p.baja&&!apruebaP()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+'</div></div>'+
+    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>Período: '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small>'+(!soloLectura()&&!p.baja&&!apruebaP()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+(!p.baja&&p.ced?'<button class="btn ghost sm" type="button" data-pincod="'+esc(p.ced)+'|'+esc(p.n)+'" title="Para quien olvidó su PIN">Código temporal de PIN</button>':'')+'</div></div>'+
     (R.open['baja_'+clave(p.n)]?'<div style="padding:10px 14px;border-bottom:1px solid var(--line)">'+solForm('baja_'+clave(p.n),R.dep,{nombre:p.n},'BAJA')+'</div>':'')+
     (R.empFic===p.n?empPasos(p,P):'')+
     '<div class="ft">'+ft.map(t=>'<button type="button" data-ft="'+t[0]+'" class="'+(R.ft===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+cuerpo+'</div>';
@@ -2261,6 +2301,12 @@ document.addEventListener('click',async e=>{
   if(t.id==='empConf'){empConfirmar();return;}
   if(t.id==='empTcG'||t.id==='empA18G'||t.id==='evAdd'||d.empvacaj){empGuardarCorte(t,d);return;}
   if(t.id==='empActa'){conBoton(t,pdfActaEmpalme());return;}
+  if(d.pincod){const [ced,n]=d.pincod.split('|');
+    if(!await dlgSi('Se genera un código de 4 dígitos que vale 48 horas. '+titulo(n).split(' ')[0]+' entra con su cédula y ese código, y el sistema le pide crear su PIN nuevo. Su PIN anterior deja de funcionar.\n\nEntréguele el código en persona: no lo envíe por chat.',{titulo:'Código temporal de PIN · '+titulo(n),ok:'Generar código'}))return;
+    t.disabled=true;try{const j=await gas('v3_pin_restablecer',{pin:R.pin,cedula:ced},30000);
+      if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo generar el código.');
+      await dlgAbrir({titulo:'Código temporal para '+titulo(j.nombre||n),msg:'Código: '+j.codigo+'\n\nVence el '+j.vence+'. Queda anotado en la bitácora que usted lo generó.',cancel:false,ok:'Listo'});
+    }catch(e){dlgAviso(e.message||'Sin conexión.');}finally{t.disabled=false;}return;}
   if(t.id==='empReab'){const n=t.dataset.n,m=await dlgTexto('Escriba el motivo. Quedará en la bitácora y habrá que confirmar de nuevo el empalme de esta persona.','',{titulo:'Reabrir el empalme de '+titulo(n),ok:'Reabrir'});
     if(m==null)return;if(!String(m).trim()){dlgAviso('Hace falta el motivo para reabrir.');return;}
     const E=R.empE||(R.empE={L:[]});(E.L=E.L||[]).push({id:uid(),nombre:n,depto:R.dep,estado:'REABIERTO',autor:R.S.nombre,ts:sello(),nota:String(m).trim()});
@@ -2287,6 +2333,7 @@ document.addEventListener('click',async e=>{
   if(id==='teFijar'){const nv=($('teSeqN').value||'').replace(/\D/g,'');if(!nv){toast('Escriba el número en que debe iniciar.');return;}
     conBoton(t,async()=>{const j=await gas('planilla_te_reiniciar',{proximo:nv,pin:R.pin},30000);if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo fijar el correlativo.');
       R.te.seq=j.ejemplo;$('teSeq').textContent=j.ejemplo;$('teSeqN').value='';toast('Listo. El próximo documento será '+j.ejemplo+'.');});return;}
+  if(id==='mPin'){$('dd').hidden=true;pinTmp=R.pin;$('app').hidden=true;$('login').hidden=false;$('lPaso1').hidden=true;$('lPaso2').hidden=false;$('lHola').innerHTML='<b>Cambiar mi PIN</b>';$('lErr').innerHTML='<a href="#" id="lCancel">Cancelar</a>';$('pinN1').value='';$('pinN2').value='';$('pinN1').focus();return;}
   if(id==='bSalir'||id==='mSalir'){$('dd').hidden=true;salir();return;}
   if(id==='sync'){$('drawer').hidden=!$('drawer').hidden;return;}
   if(id==='dClose'){$('drawer').hidden=true;return;}
@@ -2356,7 +2403,13 @@ document.addEventListener('input',e=>{
   if(e.target.id==='busca'){R.filtro=e.target.value;const pos=e.target.selectionStart;render();const b=$('busca');if(b){b.focus();b.setSelectionRange(pos,pos);}return;}
   const f=e.target.closest('form[data-fix]');if(f){const v=R.open[f.dataset.fix]||(R.open[f.dataset.fix]={});v[e.target.name]=e.target.value;}
 });
-$('fLogin').addEventListener('submit',e=>{e.preventDefault();const p=$('pin').value.replace(/\D/g,'');if(p.length<3){$('lErr').textContent='Escriba su PIN.';return;}entrar(p);});
+$('fLogin').addEventListener('click',e=>{if(e.target.id==='lCancel'){e.preventDefault();$('login').hidden=true;$('app').hidden=false;$('lPaso2').hidden=true;$('lPaso1').hidden=false;pinTmp='';}});
+$('fLogin').addEventListener('submit',e=>{e.preventDefault();
+  if(!$('lPaso2').hidden){crearPin();return;}
+  const c=$('ced').value.trim(),p=$('pin').value.replace(/\D/g,'');
+  if(!c){$('lErr').textContent='Escriba su cédula.';$('ced').focus();return;}
+  if(p.length<3){$('lErr').textContent='Escriba su PIN.';$('pin').focus();return;}
+  entrarCed(c,p);});
 
 /* ══ Instalación (PWA) ══ */
 let promptInst=null;
@@ -2371,7 +2424,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
     R.pin=s.pin;R.S=s.S;R.est=s.est||{};R.nov=s.nov||[];R.bit=s.bit||[];R.ciclo=s.ciclo||'';
     try{R.idx=await jget('rh_index.json');await arrancar();refrescarSesion();}catch(e){$('app').hidden=false;$('main').innerHTML='<div class="card"><div class="empty">No se pudieron leer los datos publicados. Revise la conexión.</div></div>';}
   }else{
-    $('login').hidden=false;$('pin').focus();
+    $('login').hidden=false;const cr=lsGet('rh3_ced','');if(cr){$('ced').value=cr;$('pin').focus();}else $('ced').focus();
     jget('rh_index.json').then(ix=>R.idx=ix).catch(()=>{});
   }
 })();
