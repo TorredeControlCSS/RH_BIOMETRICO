@@ -710,7 +710,7 @@ async function llaveCiclo(abrir){
   setTimeout(refrescarSesion,4000);
 }
 function barra(){
-  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm'||R.tab==='pre'||R.tab==='top'||R.tab==='cm')return '';
+  if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm'||R.tab==='pre'||R.tab==='top')return '';
   const S=R.S;let sel='';
   if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')</option>').join('')+'</select>';
   else sel='<span class="fixed">'+esc(titulo(R.dep))+'</span>';
