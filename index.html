@@ -1143,19 +1143,45 @@ function vTopologia(){
        '<button class="btn sm" type="button" id="topNuevo">+ Agregar '+etq+'</button><span class="muted" style="font-size:12.5px;text-align:center">Elija a la persona del padrón y luego sus departamentos.</span>')+'</div></div>';
   // Sin cubrir
   h+='<div style="padding:4px 14px 12px"><b style="font-size:13.5px;color:var(--navy)">Departamentos sin '+etq+' ('+libres.length+')</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+
-    (libres.length?libres.map(d=>'<span class="tag t-gr" style="padding:5px 9px">'+esc(titulo(d))+' · '+D.deps[d]+'</span>').join(''):'<span class="tag t-ok">Todos cubiertos</span>')+'</div></div></div>';
-  // Mover a un colaborador: cambia su departamento y con eso cambia sola la secretaria y el jefe que lo atienden
-  const mv=T.mov,mq=T.movQ||'';
-  h+='<div class="card"><h2>Mover a un colaborador de departamento <small>al cambiar su departamento, pasa solo a la secretaria y al jefe de ese departamento</small></h2><div style="padding:10px 14px">'+
-    (mv?'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>'+esc(titulo(mv.nombre))+'</b><span class="muted">hoy en '+esc(titulo(mv.dep||'(sin departamento)'))+'</span> → <select id="topMovDep" style="padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit"><option value="">Elegir departamento…</option>'+
-      deps.filter(d=>d!==mv.dep).map(d=>'<option value="'+esc(d)+'">'+esc(titulo(d))+'</option>').join('')+'</select><button class="btn ghost sm" type="button" id="topMovX">Cancelar</button></div>':
-     '<input id="topMovQ" placeholder="Buscar en el padrón por nombre o cédula" value="'+esc(mq)+'" style="width:100%;max-width:420px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit">'+
-     (mq.length>=2?'<div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;max-width:620px">'+D.gente.filter(g=>norm(g.nombre+' '+g.ced).indexOf(norm(mq))>=0).slice(0,8).map(g=>'<button type="button" class="btn ghost sm" style="text-align:left" data-topmov="'+esc(g.ced)+'|'+esc(g.nombre)+'|'+esc(g.dep||'')+'"><b>'+esc(titulo(g.nombre))+'</b> · '+esc(g.cargo||'')+' · '+esc(titulo(g.dep||'sin departamento'))+'</button>').join('')+'</div>':''))+
-    '<div class="muted" style="font-size:12.5px;margin-top:8px">Los ingresos nuevos no necesitan pasar por aquí: entran con su departamento cuando se aprueba el alta en Personal. Las secretarias y los jefes se asignan a departamentos, no a personas.</div></div></div>';
+    (libres.length?libres.map(d=>'<button type="button" class="tag t-gr" style="padding:5px 9px;cursor:pointer;border:0;font:inherit;font-size:12.5px" data-topfil="'+esc(d)+'" title="Ver quiénes están en este departamento">'+esc(titulo(d))+' · '+D.deps[d]+'</button>').join(''):'<span class="tag t-ok">Todos cubiertos</span>')+'</div></div></div>';
+  // Colaboradores por departamento: el padrón completo, filtrable, para revisar la lista y mover gente
+  const pq=T.movQ||'',pd=T.movDep==null?'':T.movDep,SIN='(sin)';
+  let lista=D.gente.slice().sort((x,y)=>((x.dep?0:1)-(y.dep?0:1))||String(x.dep||'').localeCompare(String(y.dep||''))||String(x.nombre).localeCompare(String(y.nombre)));
+  if(pd)lista=lista.filter(g=>pd===SIN?!g.dep:g.dep===pd);
+  if(pq.length>=2)lista=lista.filter(g=>norm(g.nombre+' '+g.ced+' '+(g.cargo||'')).indexOf(norm(pq))>=0);
+  const sel='padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit';
+  h+='<div class="card" id="topPadron"><h2>Colaboradores por departamento <small>revise la lista y mueva a quien esté en otro departamento · pasa solo a la secretaria y al jefe del nuevo</small></h2><div style="padding:10px 14px">'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="topMovFil" style="'+sel+';max-width:340px"><option value="">Todos los departamentos · '+D.gente.length+'</option>'+
+      deps.map(d=>'<option value="'+esc(d)+'"'+(pd===d?' selected':'')+'>'+esc(titulo(d))+' · '+(D.deps[d]||0)+'</option>').join('')+
+      '<option value="'+SIN+'"'+(pd===SIN?' selected':'')+'>Sin departamento · '+D.gente.filter(g=>!g.dep).length+'</option></select>'+
+    '<input id="topMovQ" placeholder="Filtrar por nombre, cédula o cargo" value="'+esc(pq)+'" style="flex:1;min-width:220px;max-width:380px;'+sel+'">'+
+    '<span class="muted" style="font-size:12.5px">'+lista.length+' colaborador(es)</span>'+
+    '<button class="btn ghost sm" type="button" id="topMovXls" style="margin-left:auto">Descargar lista (Excel)</button></div></div>'+
+    '<div style="max-height:520px;overflow:auto"><table><thead><tr><th>Colaborador</th><th>Cédula</th><th>Cargo</th><th>Departamento</th></tr></thead><tbody>'+
+    (lista.length?lista.map(g=>'<tr><td><b>'+esc(titulo(g.nombre))+'</b></td><td class="m">'+esc(g.ced)+'</td><td>'+esc(g.cargo||'—')+'</td><td><select data-topmv="'+esc(g.ced)+'" style="'+sel+';padding:4px 6px;max-width:300px">'+
+      (g.dep?'':'<option value="">— sin departamento —</option>')+deps.map(d=>'<option value="'+esc(d)+'"'+(g.dep===d?' selected':'')+'>'+esc(titulo(d))+'</option>').join('')+'</select></td></tr>').join(''):
+      '<tr><td colspan="4" class="muted" style="text-align:center;padding:14px">Nadie coincide con el filtro.</td></tr>')+'</tbody></table></div>'+
+    '<div class="muted" style="font-size:12.5px;padding:8px 14px 12px">Cambiar el departamento aquí no es un traslado de planilla (RIP art. 48): solo define qué secretaria y qué jefe atienden a la persona en este panel. Cada cambio queda en la bitácora. Los ingresos nuevos entran con su departamento cuando se aprueba el alta en Personal.</div></div>';
   // Personas sin departamento
   if((D.sinDep||[]).length)h+='<div class="card"><h2>Personas sin departamento <small>no le aparecen a ninguna secretaria · asígneles uno</small></h2><table><thead><tr><th>Colaborador</th><th>Cédula</th><th>Cargo</th><th>Estado</th><th>Departamento</th></tr></thead><tbody>'+
     D.sinDep.map(x=>'<tr><td><b>'+esc(titulo(x.nombre))+'</b></td><td class="m">'+esc(x.ced)+'</td><td>'+esc(x.cargo||'—')+'</td><td>'+esc(x.estado||'')+'</td><td><select data-topdep="'+esc(x.ced)+'|'+esc(x.nombre)+'" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px"><option value="">Elegir…</option>'+deps.map(d=>'<option value="'+esc(d)+'">'+esc(titulo(d))+'</option>').join('')+'</select></td></tr>').join('')+'</tbody></table></div>';
   return h;
+}
+
+async function topMover(selEl){
+  const T=R.top,D=T.data,ced=selEl.dataset.topmv,dep=selEl.value,g=D.gente.find(x=>x.ced===ced);if(!g)return;
+  const antes=g.dep||'';if(dep===antes)return;
+  if(!await dlgSi('¿Mover a '+titulo(g.nombre)+' de '+(antes?titulo(antes):'(sin departamento)')+' a '+titulo(dep)+'? Desde ese momento lo atienden la secretaria y el jefe de '+titulo(dep)+'.')){selEl.value=antes;return;}
+  g.dep=dep;if(antes&&D.deps[antes])D.deps[antes]--;D.deps[dep]=(D.deps[dep]||0)+1;D.sinDep=(D.sinDep||[]).filter(x=>x.ced!==ced);
+  encolar('v3_persona_depto',{cedula:ced,depto:dep},'Departamento · '+titulo(g.nombre)+' → '+titulo(dep));render();
+}
+async function topPadronXls(){
+  const D=R.top.data;await lib('xls');const wb=new window.ExcelJS.Workbook();wb.creator='Dirección Nacional de Logística';const ws=wb.addWorksheet('Padrón por departamento');
+  ws.addRow(['Colaboradores por departamento · Panel de RH · '+fds(sello().slice(0,10))]).font={bold:true,size:12};ws.addRow([]);
+  const hr=ws.addRow(['Departamento','Colaborador','Cédula','Cargo','¿Correcto? (S/N)','Departamento correcto']);hr.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0B2545'}};});
+  D.gente.slice().sort((x,y)=>((x.dep?0:1)-(y.dep?0:1))||String(x.dep||'').localeCompare(String(y.dep||''))||String(x.nombre).localeCompare(String(y.nombre))).forEach(g=>ws.addRow([g.dep?titulo(g.dep):'(sin departamento)',titulo(g.nombre),g.ced,g.cargo||'','','']));
+  [34,32,14,34,16,30].forEach((w,i)=>ws.getColumn(i+1).width=w);ws.views=[{state:'frozen',ySplit:3}];ws.autoFilter={from:'A3',to:'F3'};
+  const buf=await wb.xlsx.writeBuffer();descargar(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'PADRON_POR_DEPARTAMENTO_'+sello().slice(0,10)+'.xlsx');toast('Lista descargada.');
 }
 
 /* ── Empalme (30-dic-2026) ─────────────────────────────────────────────
@@ -2294,6 +2320,8 @@ document.addEventListener('click',async e=>{
   if(t.id==='topCancel'){R.top.nuevo=false;render();return;}
   if(d.topmov){const [ced,nombre,dep]=d.topmov.split('|');R.top.mov={ced,nombre,dep};render();return;}
   if(t.id==='topMovX'){R.top.mov=null;render();return;}
+  if(t.id==='topMovXls'){topPadronXls();return;}
+  if(t.dataset&&t.dataset.topfil!=null){R.top.movDep=t.dataset.topfil;R.top.movQ='';render();const c=$('topPadron');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(d.topnuevo){const [ced,nom]=d.topnuevo.split('|');R.top.nuevo=false;R.top.data.accesos.push({ced,nombre:nom,nivel:R.top.nivel,dep:''});toast('Ahora elija sus departamentos en su tarjeta');render();return;}
   if(d.topdel){const [ced,dep]=d.topdel.split('|');const n=topNodos(R.top).find(x=>x.ced===ced);if(n)topGuardar(ced,n.nombre,n.deps.filter(x=>x!==dep));return;}
   if(d.topquitar){const n=topNodos(R.top).find(x=>x.ced===d.topquitar);if(n&&await dlgSi('¿Quitarle a '+titulo(n.nombre)+' todos sus departamentos? Dejará de ver su personal en el panel.')){topGuardar(n.ced,n.nombre,[]);R.top.data.accesos=R.top.data.accesos.filter(a=>!(a.ced===n.ced&&a.nivel===R.top.nivel));render();}return;}
@@ -2377,6 +2405,8 @@ document.addEventListener('click',async e=>{
 document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$('dd').hidden=true;});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-fix]');if(f){e.preventDefault();guardarFix(f);}});
 document.addEventListener('change',e=>{
+  if(e.target.id==='topMovFil'){R.top.movDep=e.target.value;render();return;}
+  if(e.target.dataset&&e.target.dataset.topmv!=null&&e.target.value){topMover(e.target);return;}
   if(e.target.id==='topMovDep'&&e.target.value){const T=R.top,mv=T.mov,dep=e.target.value;if(!mv)return;
     T.data.gente.forEach(g=>{if(g.ced===mv.ced)g.dep=dep;});if(mv.dep&&T.data.deps[mv.dep])T.data.deps[mv.dep]--;T.data.deps[dep]=(T.data.deps[dep]||0)+1;T.data.sinDep=(T.data.sinDep||[]).filter(x=>x.ced!==mv.ced);
     encolar('v3_persona_depto',{cedula:mv.ced,depto:dep},'Departamento · '+titulo(mv.nombre)+' → '+titulo(dep));T.mov=null;T.movQ='';render();return;}
