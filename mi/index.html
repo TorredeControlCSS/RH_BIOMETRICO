@@ -213,7 +213,7 @@ function vPin(msg){
   $('app').innerHTML='<div class="pinwrap"><img src="../icons/icon-192.png" alt=""><h1>Mi RH</h1><p>Dirección Nacional de Logística · CEDIS Panamá<br>'+(TABLET?'<b style="color:#FFD34D">Tablet compartida · '+esc(TABLET)+'</b><br>Entre solo con su propio PIN':'Escriba su PIN de 4 dígitos')+'</p>'+
     '<div class="dots">'+[0,1,2,3].map(i=>'<i class="'+(S.pin.length>i?'on':'')+'"></i>').join('')+'</div>'+
     '<div class="keys">'+[1,2,3,4,5,6,7,8,9].map(n=>'<button type="button" data-k="'+n+'">'+n+'</button>').join('')+'<button type="button" class="x" data-k="x">Borrar</button><button type="button" data-k="0">0</button><span></span></div>'+
-    '<div class="pinmsg" id="pinmsg">'+(msg||'')+'</div><p class="small" style="margin-top:22px">¿No tiene PIN? Pídalo a su secretaria o a RH.</p></div>';
+    '<div class="pinmsg" id="pinmsg">'+(msg||'')+'</div><p class="small" style="margin-top:22px">¿No tiene PIN? Pídalo a su secretaria o a RH.</p><p class="small" style="margin-top:8px"><a href="../videos/tutorial_rh.html#mi" target="_blank" rel="noopener" style="color:#FFD34D">▶ Ver video tutorial</a></p></div>';
 }
 async function entrar(){
   const pin=S.pin;$('pinmsg').innerHTML='<span class="spin"></span> Verificando… la primera vez puede tardar unos segundos';
@@ -373,7 +373,7 @@ function vHoy(){
     '<button class="tile" data-ir="vac"><small>Vacaciones</small><b>'+(va&&va.ok?va.total_disponibles:P===undefined?'…':'—')+'</b><span>días disponibles</span></button>'+
     '<button class="tile" data-ir="inc"><small>Incidencias</small><b>'+(P&&P.incidencias&&P.incidencias.ok?incCiclo(P.incidencias,c0):P===undefined?'…':'—')+'</b><span>en el ciclo '+(c0?fds(c0.from).slice(0,5)+'–'+fds(c0.to).slice(0,5):'')+'</span></button></div>';
   if(c0)h+='<p class="muted small" style="text-align:center;margin-top:12px">Datos del reloj publicados el '+esc(String(c0.publicado||'').slice(0,10).split('-').reverse().join('/'))+' · ciclo '+fds(c0.from)+' al '+fds(c0.to)+'</p>';
-  h+='<p style="text-align:center;margin-top:16px"><button class="btn ghost" id="bSalir">Salir de Mi RH</button></p>';
+  h+='<p style="text-align:center;margin-top:16px"><a class="btn ghost" href="../videos/tutorial_rh.html#mi" target="_blank" rel="noopener" style="text-decoration:none;margin-right:8px">▶ Video tutorial</a><button class="btn ghost" id="bSalir">Salir de Mi RH</button></p>';
   return h;
 }
 function incCiclo(I,c){if(!c)return (I.incidencias||[]).length;return (I.incidencias||[]).filter(x=>x.fecha>=c.from&&x.fecha<=c.to).length;}
