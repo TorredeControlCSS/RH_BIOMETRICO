@@ -165,6 +165,12 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(_){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(_){}},del(k){try{localStorage.removeItem(k);}catch(_){}}};
 function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||2600);}
 
+/* ── Tablet compartida del almacén: se activa una vez con ?tablet=Nombre (?tablet=0 la quita).
+   La sesión no se guarda, se cierra sola tras cada marca o 60 s sin uso, y cada envío lleva el PIN de quien lo hizo. ── */
+const TABLET=(()=>{try{const q=new URLSearchParams(location.search).get('tablet');
+  if(q!==null){const v=q.trim().slice(0,40);if(!v||v==='0'){localStorage.removeItem('mirh_tablet');}else{localStorage.setItem('mirh_tablet',JSON.stringify(v));}history.replaceState(null,'',location.pathname);}
+  const v=localStorage.getItem('mirh_tablet');return v?JSON.parse(v):'';}catch(_){return '';}})();
+if(TABLET){LS.del('mirh_s');LS.del('mirh_marcas');LS.del('mirh_avisos');}
 /* ── Estado ── */
 const S={ses:LS.get('mirh_s',null),tab:'hoy',mt:'asi',pin:'',idx:null,pidx:null,pers:undefined,hidx:undefined,ciclos:{},cicloSel:null,ues:null,
   marcas:LS.get('mirh_marcas',{fecha:'',L:[]}),avisos:LS.get('mirh_avisos',[]),cola:LS.get('mirh_cola',[]),enviando:false,form:{tipo:null},foto:'',pos:null};
@@ -176,20 +182,20 @@ async function gas(action,body,ms){const ctl=new AbortController(),t=setTimeout(
 async function jget(ruta){const r=await fetch(BASE+ruta+(ruta.indexOf('?')<0?'?':'&')+'v='+Date.now(),{cache:'no-cache'});if(!r.ok)throw new Error(ruta);return r.json();}
 
 /* ── Cola: lo enviado nunca se pierde; se reintenta solo ── */
-function encolar(p,label){S.cola.push({id:p.id,p,label,ts:ahoraPA(),n:0});LS.set('mirh_cola',S.cola);vaciar();pintarSync();}
+function encolar(p,label){S.cola.push({id:p.id,p,label,ts:ahoraPA(),n:0,pin:S.ses?S.ses.pin:'',who:S.ses?S.ses.cedula:''});LS.set('mirh_cola',S.cola);vaciar();pintarSync();}
 async function vaciar(){
-  if(S.enviando||!S.cola.length||!S.ses)return;
+  if(S.enviando||!S.cola.length||!(S.cola[0].pin||S.ses))return;
   if(!navigator.onLine){pintarSync();return;}
   S.enviando=true;pintarSync();
   try{
     while(S.cola.length){
       const it=S.cola[0];let j=null;
-      try{j=await gas('v3_app_enviar',Object.assign({pin:S.ses.pin},it.p),60000);}catch(_){j=null;}
+      try{j=await gas('v3_app_enviar',Object.assign({pin:it.pin||(S.ses&&S.ses.pin)},it.p),60000);}catch(_){j=null;}
       if(!j||j.reintentar){it.n++;LS.set('mirh_cola',S.cola);break;}       // sin red o servidor ocupado: se reintenta luego
       S.cola.shift();LS.set('mirh_cola',S.cola);
       if(it.p.tipo==='presencia'){const m=S.marcas.L.find(x=>x.id===it.id);if(m){if(j.ok){m.estado=j.estado||'VALIDA';m.motivo=j.motivo||'';}else{m.estado='ERROR';m.motivo=j.error||'No se pudo registrar';}LS.set('mirh_marcas',S.marcas);}}
       if(it.p.tipo==='aviso'){const a=S.avisos.find(x=>x.id===it.id);if(a){a.estado=j.ok?'NUEVO':'ERROR';a.error=j.ok?'':(j.error||'');delete a.local;LS.set('mirh_avisos',S.avisos);}}
-      if(!j.ok&&/PIN/.test(j.error||''))toast(j.error,5000);
+      if(!j.ok&&/PIN/.test(j.error||'')&&S.ses&&(!it.who||it.who===S.ses.cedula))toast(j.error,5000);
       render();
     }
   }finally{S.enviando=false;pintarSync();}
@@ -204,7 +210,7 @@ function pintarSync(){const e=$('sync');if(!e)return;const n=S.cola.length;
 /* ── Entrada con PIN ── */
 function vPin(msg){
   document.body.style.background='#0B1F3A';
-  $('app').innerHTML='<div class="pinwrap"><img src="../icons/icon-192.png" alt=""><h1>Mi RH</h1><p>Dirección Nacional de Logística · CEDIS Panamá<br>Escriba su PIN de 4 dígitos</p>'+
+  $('app').innerHTML='<div class="pinwrap"><img src="../icons/icon-192.png" alt=""><h1>Mi RH</h1><p>Dirección Nacional de Logística · CEDIS Panamá<br>'+(TABLET?'<b style="color:#FFD34D">Tablet compartida · '+esc(TABLET)+'</b><br>Entre solo con su propio PIN':'Escriba su PIN de 4 dígitos')+'</p>'+
     '<div class="dots">'+[0,1,2,3].map(i=>'<i class="'+(S.pin.length>i?'on':'')+'"></i>').join('')+'</div>'+
     '<div class="keys">'+[1,2,3,4,5,6,7,8,9].map(n=>'<button type="button" data-k="'+n+'">'+n+'</button>').join('')+'<button type="button" class="x" data-k="x">Borrar</button><button type="button" data-k="0">0</button><span></span></div>'+
     '<div class="pinmsg" id="pinmsg">'+(msg||'')+'</div><p class="small" style="margin-top:22px">¿No tiene PIN? Pídalo a su secretaria o a RH.</p></div>';
@@ -213,34 +219,44 @@ async function entrar(){
   const pin=S.pin;$('pinmsg').innerHTML='<span class="spin"></span> Verificando… la primera vez puede tardar unos segundos';
   try{const j=await gas('v3_app_login',{pin},45000);
     if(!j||!j.ok){S.pin='';vPin(esc((j&&j.error)||'No se pudo verificar.'));return;}
-    S.ses={pin,nombre:j.nombre,cedula:j.cedula,cargo:j.cargo,depto:j.depto,num:j.num,ts:ahoraPA()};LS.set('mirh_s',S.ses);
+    S.ses={pin,nombre:j.nombre,cedula:j.cedula,cargo:j.cargo,depto:j.depto,num:j.num,ts:ahoraPA()};if(!TABLET)LS.set('mirh_s',S.ses);else{S.marcas={fecha:hoy(),L:[]};S.avisos=[];S.tab='hoy';}
     aplicarServidor(j);S.pin='';document.body.style.background='';arrancar();
   }catch(_){S.pin='';vPin('Sin conexión con el servidor. Intente de nuevo.');}
 }
 function aplicarServidor(j){
   if(j.reglas){REG.tol=+j.reglas.tol_m||REG.tol;REG.prec=+j.reglas.prec_max_m||REG.prec;REG.radio=+j.reglas.radio_ue_m||REG.radio;}
-  if(j.hoy===hoy()){const loc=S.marcas.L.filter(m=>S.cola.some(c=>c.id===m.id));
+  if(j.hoy===hoy()){const mia=c=>!c.who||!S.ses||c.who===S.ses.cedula;const loc=S.marcas.L.filter(m=>S.cola.some(c=>c.id===m.id&&mia(c)));
     S.marcas={fecha:hoy(),L:(j.marcas_hoy||[]).map(m=>({id:m.id,tipo:m.tipo,hora:m.hora,lugar:m.lugar,estado:m.estado,motivo:m.motivo,dist:m.distancia})).concat(loc.filter(l=>!(j.marcas_hoy||[]).some(m=>m.id===l.id)))};
     S.marcas.L.sort((a,b)=>a.hora.localeCompare(b.hora));LS.set('mirh_marcas',S.marcas);}
-  const loc=S.avisos.filter(a=>a.local||S.cola.some(c=>c.id===a.id));
+  const loc=S.avisos.filter(a=>a.local||S.cola.some(c=>c.id===a.id&&(!c.who||!S.ses||c.who===S.ses.cedula)));
   S.avisos=(j.avisos||[]).concat(loc.filter(l=>!(j.avisos||[]).some(a=>a.id===l.id)));LS.set('mirh_avisos',S.avisos);
 }
 let refrescando=false;
 async function refrescarSesion(){if(!S.ses||refrescando)return;refrescando=true;
-  try{const j=await gas('v3_app_login',{pin:S.ses.pin},45000);
-    if(j&&j.ok){Object.assign(S.ses,{nombre:j.nombre,cedula:j.cedula,cargo:j.cargo,depto:j.depto,num:j.num});LS.set('mirh_s',S.ses);aplicarServidor(j);render();}
+  const pinSes=S.ses.pin;
+  try{const j=await gas('v3_app_login',{pin:pinSes},45000);
+    if(!S.ses||S.ses.pin!==pinSes)return;   // en la tablet ya entró otra persona
+    if(j&&j.ok){Object.assign(S.ses,{nombre:j.nombre,cedula:j.cedula,cargo:j.cargo,depto:j.depto,num:j.num});if(!TABLET)LS.set('mirh_s',S.ses);aplicarServidor(j);render();}
     else if(j&&/PIN/.test(j.error||'')){toast('Su PIN cambió o ya no está activo. Entre de nuevo.',5000);salir();}
   }catch(_){}finally{refrescando=false;}}
-function salir(){LS.del('mirh_s');S.ses=null;S.pers=undefined;S.hidx=undefined;S.ciclos={};S.pin='';vPin();}
+function salir(){LS.del('mirh_s');S.ses=null;S.pers=undefined;S.hidx=undefined;S.ciclos={};S.pin='';
+  if(TABLET){clearTimeout(salir.t);S.marcas={fecha:hoy(),L:[]};S.avisos=[];S.form={tipo:null};S.foto='';S.tab='hoy';LS.del('mirh_marcas');LS.del('mirh_avisos');cerrarHoja();}
+  vPin();}
+/* En la tablet, 60 s sin tocar la pantalla cierran la sesión */
+function tabletTocar(){if(!TABLET||!S.ses)return;clearTimeout(tabletTocar.t);tabletTocar.t=setTimeout(()=>{if(S.ses){salir();}},60000);}
+if(TABLET){['pointerdown','keydown','scroll'].forEach(ev=>document.addEventListener(ev,tabletTocar,{passive:true}));}
 
 /* ── Datos publicados (lo mismo que ve el panel) ── */
 async function cargarDatos(){
   try{S.idx=await jget('rh_index.json');}catch(_){S.idx=S.idx||{ciclos:[]};}
   try{S.pidx=await jget('rh_personas.json');}catch(_){S.pidx=null;}
-  const P=(S.pidx&&S.pidx.personas)||{},k=norm(S.ses.nombre),n=Object.keys(P).find(x=>norm(x)===k);
-  try{S.pers=await jget(n&&P[n].archivo?P[n].archivo:'rh_persona/'+clave(S.ses.nombre)+'.json');}catch(_){S.pers=null;}
+  const yo=S.ses;if(!yo)return;
+  const P=(S.pidx&&S.pidx.personas)||{},k=norm(yo.nombre),n=Object.keys(P).find(x=>norm(x)===k);
+  let pers=null;try{pers=await jget(n&&P[n].archivo?P[n].archivo:'rh_persona/'+clave(yo.nombre)+'.json');}catch(_){pers=null;}
+  if(S.ses!==yo)return;S.pers=pers;   // en la tablet pudo entrar otra persona mientras cargaba
   render();
-  try{const h=await jget('rh_historial.json'),Hx=h.personas||{},hk=Object.keys(Hx).find(x=>norm(x)===k);S.hidx=hk?Hx[hk].slice().reverse():[];}catch(_){S.hidx=[];}
+  let hx=[];try{const h=await jget('rh_historial.json'),Hx=h.personas||{},hk=Object.keys(Hx).find(x=>norm(x)===k);hx=hk?Hx[hk].slice().reverse():[];}catch(_){hx=[];}
+  if(S.ses!==yo)return;S.hidx=hx;
   render();
 }
 async function cargarCiclo(from){
@@ -291,8 +307,10 @@ function registrarMarca(tipo,lugar,nota,distLocal){
   const pos=S.pos,ts=ahoraPA(),id=uid();
   const m={id,tipo,hora:ts.slice(11,16),lugar:lugar||'CEDIS PANAMÁ',estado:'ENVIANDO',motivo:'',dist:Math.round(distLocal||0)};
   S.marcas.L.push(m);LS.set('mirh_marcas',S.marcas);
-  encolar({tipo:'presencia',id,marca:tipo,lat:pos.lat,lng:pos.lng,acc:pos.acc,ts,lugar:lugar||'',nota:nota||'',disp:navigator.userAgent.slice(0,110)},tipo);
+  encolar({tipo:'presencia',id,marca:tipo,lat:pos.lat,lng:pos.lng,acc:pos.acc,ts,lugar:lugar||'',nota:nota||'',disp:(TABLET?'TABLET '+TABLET+' · ':'')+navigator.userAgent.slice(0,TABLET?80:110)},tipo);
   cerrarHoja();render();toast((tipo==='ENTRADA'?'Entrada':tipo==='SALIDA'?'Salida':'Llegada')+' marcada a las '+hora12(m.hora));
+  if(TABLET){const nom=titulo(S.ses.nombre).split(' ')[0];hoja('<h3>Listo, '+esc(nom)+'</h3><p class="muted" style="margin:0 0 14px">'+(tipo==='ENTRADA'?'Entrada':tipo==='SALIDA'?'Salida':'Llegada')+' registrada a las '+hora12(m.hora)+' · la sesión se cierra sola en unos segundos para la siguiente persona.</p><button class="btn pri block" id="bSalir">Cerrar ahora</button><button class="btn ghost block" style="margin-top:8px" data-cerrar="1">Seguir en mi sesión</button>');
+    clearTimeout(salir.t);salir.t=setTimeout(()=>{if(S.ses)salir();},6000);}
 }
 function preguntarMision(){
   hoja('<h3>¿Está en misión oficial fuera de DINALOG?</h3><p class="muted" style="margin:0 0 14px">Si va a entregar o atender un asunto oficial en una unidad ejecutora, ubíquela para registrar su llegada. Solo se registra si está a menos de '+REG.radio+' m de la unidad.</p>'+
@@ -331,7 +349,7 @@ function render(){
   const s=S.ses,nAv=S.avisos.filter(a=>a.estado==='ERROR').length;
   const sc=window.scrollY,mismo=render.tab===S.tab;render.tab=S.tab;
   const osc=document.documentElement.dataset.tema==='oscuro';
-  $('app').innerHTML='<div class="top"><div class="in"><img src="../icons/icon-192.png" alt=""><div class="t"><small>Mi RH · '+esc(titulo(s.depto||'DINALOG'))+'</small><b>'+esc(titulo(s.nombre))+'</b><span>'+esc(titulo(s.cargo||''))+'</span></div><span class="sync" id="sync"></span>'+
+  $('app').innerHTML='<div class="top"><div class="in"><img src="../icons/icon-192.png" alt=""><div class="t"><small>'+(TABLET?'Tablet '+esc(TABLET)+' · la sesión se cierra sola':'Mi RH · '+esc(titulo(s.depto||'DINALOG')))+'</small><b>'+esc(titulo(s.nombre))+'</b><span>'+esc(titulo(s.cargo||''))+'</span></div><span class="sync" id="sync"></span>'+
     '<button type="button" class="tema" id="bTema" title="'+(osc?'Modo claro':'Modo oscuro')+'" aria-label="'+(osc?'Cambiar a modo claro':'Cambiar a modo oscuro')+'">'+(osc?ICO.sol:ICO.luna)+'</button></div></div>'+
     '<main>'+(S.tab==='hoy'?vHoy():S.tab==='mt'?vTiempos():S.tab==='av'?vAvisos():vHist())+'</main>'+
     '<nav class="nav">'+[['hoy','Hoy'],['mt','Mis tiempos'],['av','Trámites'],['hi','Historial']].map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'">'+ICO[t[0]]+(t[0]==='av'&&nAv?'<span class="bdg">'+nAv+'</span>':'')+t[1]+'</button>').join('')+'</nav>';
@@ -340,7 +358,7 @@ function render(){
 function estTag(m){return m.estado==='ENVIANDO'?'<span class="tag t-blue">Enviando…</span>':m.estado==='VALIDA'?'<span class="tag t-ok">Registrada</span>':m.estado==='REVISAR'?'<span class="tag t-warn">Para revisión</span>':m.estado==='ERROR'?'<span class="tag t-bad">No registrada</span>':'';}
 function vHoy(){
   const tipo=proximaMarca(),P=S.pers,L=S.marcas.L;
-  const v=P&&P.txt&&P.txt.ok?txtVig(P.txt):null,b=P&&P.art18&&(P.art18.bloques||[]).find(x=>x.es_actual),va=P&&P.vacaciones;
+  const v=P&&P.txt&&P.txt.ok?txtVig(P.txt):null,qa=cuat(hoy()),b=P&&P.art18&&((P.art18.bloques||[]).find(x=>x.desde===qa.desde)||{horas_restantes:+(P.art18.horas_por_cuatrimestre)||8,etiqueta:qa.et}),va=P&&P.vacaciones;
   const c0=(S.idx&&S.idx.ciclos||[])[0];
   let h='<div class="card"><h2>Presencia de hoy <small>'+esc(fcorta(hoy()))+'</small></h2><div class="marca">'+
     '<button class="bigbtn'+(tipo==='SALIDA'?' sal':'')+'" id="bMarca">'+(tipo==='ENTRADA'?'Marcar entrada':'Marcar salida')+'<small>Solo dentro del CEDIS Panamá</small></button>'+
@@ -608,7 +626,7 @@ document.addEventListener('click',async e=>{
   if(d.ir){S.tab='mt';S.mt=d.ir;window.scrollTo(0,0);render();return;}
   if(d.mt){S.mt=d.mt;render();return;}
   if(d.av){S.form={tipo:S.form.tipo===d.av?null:d.av};render();return;}
-  if(d.cerrar){cerrarHoja();return;}
+  if(d.cerrar){if(TABLET)clearTimeout(salir.t);cerrarHoja();return;}
   if(d.ue!=null){S.llegada.sel=d.ue;const n=$('lNota')&&$('lNota').value;pintarLlegada();if(n)$('lNota').value=n;return;}
   if(t.id==='bTema'){const n=document.documentElement.dataset.tema==='oscuro'?'claro':'oscuro';temaAplicar(n);try{localStorage.setItem('mirh_tema',n);}catch(_){}render();return;}
   if(t.id==='bInstalar'&&pedidoInstalar){pedidoInstalar.prompt();pedidoInstalar.userChoice.finally(()=>{pedidoInstalar=null;render();});return;}
@@ -624,7 +642,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='bVerPdf'&&S.pdf){const u=URL.createObjectURL(S.pdf.blob),x=document.createElement('a');x.href=u;x.target='_blank';x.rel='noopener';x.download=S.pdf.nom;document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return;}
   if(t.id==='bCompPdf'&&S.pdf){navigator.share({files:[S.pdf.file],title:S.pdf.nom}).catch(()=>{});return;}
   if(t.id==='bQuitarFoto'){guardarForm();S.foto='';render();return;}
-  if(t.id==='bSalir'){if(S.cola.length&&!await dlgSi('Hay '+S.cola.length+' envío(s) pendientes. Si sale, se envían cuando vuelva a entrar. ¿Salir?'))return;salir();return;}
+  if(t.id==='bSalir'){if(!TABLET&&S.cola.length&&!await dlgSi('Hay '+S.cola.length+' envío(s) pendientes. Si sale, se envían cuando vuelva a entrar. ¿Salir?'))return;salir();return;}
 });
 function guardarForm(){const v=id=>{const e=$(id);return e?e.value:undefined;};['fecha','hasta','hora','desde','horas','nota'].forEach(k=>{const x=v('f'+k[0].toUpperCase()+k.slice(1));if(x!==undefined)S.form[k]=x;});}
 document.addEventListener('change',async e=>{
@@ -640,7 +658,7 @@ const esIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platfo
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pedidoInstalar=e;if(S.ses&&S.tab==='hoy')render();});
 window.addEventListener('appinstalled',()=>{pedidoInstalar=null;LS.set('mirh_inst',1);toast('Mi RH quedó instalada en su teléfono');render();});
 function tarjetaInstalar(){
-  if(instalada()||LS.get('mirh_inst_no',0))return '';
+  if(TABLET||instalada()||LS.get('mirh_inst_no',0))return '';
   const como=pedidoInstalar?'':esIOS()?'En Safari toque <b>Compartir</b> <span aria-hidden="true">⬆︎</span> y luego <b>Agregar a pantalla de inicio</b>.':'En el menú del navegador <b>⋮</b> toque <b>Instalar aplicación</b> o <b>Agregar a pantalla principal</b>.';
   return '<div class="card" style="display:flex;gap:12px;align-items:center"><img src="../icons/icon-192.png" alt="" style="width:44px;height:44px;border-radius:10px;flex:0 0 auto">'+
     '<div style="flex:1;min-width:0"><b style="color:var(--h)">Instale Mi RH en su teléfono</b><div class="small muted" style="margin-top:2px">'+(como||'Queda como una app, con su ícono, y abre aunque no haya señal.')+'</div></div>'+
