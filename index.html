@@ -219,7 +219,7 @@ tr.tesel td{background:#e8f1fb}.mut{color:#9aa6b2}
 .lisfoto img{display:block;width:100%;height:auto;cursor:zoom-in}.lisfoto.zoom img{width:220%;cursor:zoom-out}
 .lisg td{padding:5px 6px;vertical-align:top}.lisg input[type=time]{width:112px;font:inherit;font-size:13px;padding:4px 5px;border:1px solid var(--line);border-radius:7px}
 .lisg input.nov{width:120px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:7px}
-.lisg .duda input{background:var(--warn-bg);border-color:#e9b949}.lisg tr.vacia td{opacity:.75}
+.lisg .duda input{background:var(--warn-bg);border-color:#e9b949}.lisg tr.propia input{pointer-events:none;background:#f1f3f6;color:#555}.lisg tr.vacia td{opacity:.75}
 .lisg .ley{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
 .lisok{border:1px solid #d9b45a;background:#fff;color:var(--warn);border-radius:6px;font:inherit;font-size:11px;padding:0 6px;margin-left:4px;cursor:pointer}
 .pc{display:inline-block;border-radius:999px;padding:0 6px;font-size:11px;font-weight:700}.pc-g{background:var(--good-bg);color:var(--good)}.pc-a{background:var(--warn-bg);color:var(--warn)}.pc-r{background:var(--bad-bg);color:var(--bad)}
@@ -585,7 +585,7 @@ async function salir(){
 async function refrescarSesion(){
   const cs=cicloSes();
   try{const j=await gas('v3_session',{pin:R.pin,ciclo:cs},30000);
-    if(j&&j.ok){j.reabiertos=conReabrirPend(j.reabiertos);R.sesCiclo=cs;R.S=j;R.gidx=null;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];guardarSesion();if(R.recordada)recordarSesion(R.recordada);render();}
+    if(j&&j.ok){j.reabiertos=conReabrirPend(j.reabiertos);R.sesCiclo=cs;integrarPares(j);R.S=j;R.gidx=null;R.est=j.estados||{};R.nov=j.novedades||[];R.bit=j.bitacora||[];guardarSesion();if(R.recordada)recordarSesion(R.recordada);render();}
     else if(j&&j.error&&(j.sesion||/PIN|acceso/i.test(j.error))){toast(j.error,6000);ssSet(SS_SES,null);try{if(R.recordada)localStorage.removeItem(R.recordada);}catch(_){}setTimeout(()=>location.reload(),2500);}
   }catch(_){}
 }
@@ -606,6 +606,21 @@ async function persona(nombreJSON){
   return R.pers[k];
 }
 /* Gente del departamento: el padrón (sesión) + lo que trae el ciclo */
+/* ── Secretaria par (1-ene-2027): nadie registra sus propios tiempos; los de una secretaria los lleva su par ── */
+const cedN=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function integrarPares(S){
+  if(!S||S._par)return;S._par=1;S.parDep={};
+  (S.cubre||[]).forEach(x=>{if(!x.dep)return;
+    if(S.deps.indexOf(x.dep)<0){S.deps.push(x.dep);S.parDep[x.dep]=1;S.personas[x.dep]=[];}
+    if(S.parDep[x.dep])S.personas[x.dep].push({n:x.n,k:x.k,ced:x.ced,num:x.num,cargo:x.cargo,estado:x.estado,sal:x.sal});});
+}
+const esPar=d=>!!(R.S&&R.S.parDep&&R.S.parDep[d||R.dep]);
+function bloqPers(p){
+  const S=R.S;if(!S||!p)return '';const k=cedN(p.ced);if(!k)return '';
+  if(k===cedN(S.cedula))return 'Sus propios tiempos los registra '+(S.mi_par?titulo(S.mi_par.nombre)+', su secretaria par':'la Dirección')+'.';
+  if((S.secretarias||[]).indexOf(k)>=0&&S.nivel!=='GERENCIAL'&&!(S.cubre||[]).some(x=>cedN(x.ced)===k))return 'Los tiempos de '+titulo(p.n)+' los registra su secretaria par o la Dirección.';
+  return '';
+}
 function gente(dep,D){
   D=D||R.D;
   const L=(R.S.personas||{})[dep||R.dep]||[],det=D?D.detalle||{}:{},col=D?D.colaboradores||{}:{};
@@ -647,8 +662,8 @@ async function precargarPersonas(dep){
 /* ══ Arranque ═══════════════════════════════════════════════════ */
 async function arrancar(){
   $('login').hidden=true;$('app').hidden=false;
-  const S=R.S;
-  $('chip').innerHTML='<b>'+esc(titulo(S.nombre))+'</b>'+esc(NIV[S.nivel]||S.nivel)+' · '+esc(S.deps.length>3?'todo el personal':S.deps.map(titulo).join(', '));
+  integrarPares(R.S);const S=R.S;
+  $('chip').innerHTML='<b>'+esc(titulo(S.nombre))+'</b>'+esc(NIV[S.nivel]||S.nivel)+' · '+esc(S.deps.length>3?'todo el personal':S.deps.filter(d=>!esPar(d)).map(titulo).join(', '));
   if(!R.dep||S.deps.indexOf(R.dep)<0)R.dep=S.nivel==='GERENCIAL'?'':(S.deps[0]||'');
   $('gbus').hidden=!(S.deps.length>1);R.gidx=null;
   if(!R.ciclo||!(R.idx.ciclos||[]).some(c=>c.from===R.ciclo))R.ciclo=trabajo();
@@ -662,6 +677,7 @@ async function arrancar(){
 const MENORES=['de','del','la','las','los','y','e','o','a','en'];
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])([a-záéíóúñü])/g,(m,a,b)=>a+b.toUpperCase()).replace(/ (\S+)/g,(m,w)=>MENORES.indexOf(w.toLowerCase())>=0?' '+w.toLowerCase():m);
 function tabs(){
+  if(esPar())return (soloLectura()?[]:empPendiente(R.dep)?[['emp','Empalme'],['res','Por resolver']]:[['res','Por resolver']]).concat([['per','Su par'],['cm','Control mensual']]);
   if(soloLectura())return [['per','Personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial']];
   const n=nivel(),L=esLista(R.dep)?[['lis','Listas físicas']]:[];
   if(n==='SECRETARIA')return L.concat(empPendiente(R.dep)?[['emp','Empalme']]:[],[['res','Por resolver'],['pre','Presencia hoy'],['per','Mi personal'],['te','Planilla T.E.'],['cm','Control mensual'],['cie','Cierre del ciclo'],['his','Historial']]);
@@ -690,7 +706,7 @@ function render(){
   $('tabs').innerHTML='<div class="tabsc">'+T.map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(t[0]===R.tab?'on':'')+'">'+t[1]+
     (t[0]==='res'&&nPend?'<span class="n">'+nPend+'</span>':'')+(t[0]==='aut'&&nAut?'<span class="n">'+nAut+'</span>':'')+(t[0]==='sol'&&porAprobar().length?'<span class="n">'+porAprobar().length+'</span>':'')+(t[0]==='adm'&&solPend().length?'<span class="n">'+solPend().length+'</span>':'')+(t[0]==='pre'&&avisosNuevos()?'<span class="n">'+avisosNuevos()+'</span>':'')+'</button>').join('')+'</div>'+cycSel;
   const V={cm:vControlMensual,top:vTopologia,emp:vEmpalme,pre:vPresencia,adm:vAdmPersonal,lis:vListas,ava:vAvance,sol:vSolicitudes,res:vResolver,aut:vAutorizar,per:vPersonal,te:vTE,cie:vCierre,his:vHistorial,bit:vBitacora}[R.tab];
-  const fl=R.dep&&!soloLectura()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
+  const fl=R.dep&&!soloLectura()&&!esPar()&&['res','aut','cie'].indexOf(R.tab)>=0?flujo(R.dep):'';
   $('main').innerHTML=avisoCiclo()+barra()+fl+(R.fic&&R.tab==='per'?vFicha():V());
 }
 /* Aviso de ciclo cerrado / reabierto, con la llave para el nivel gerencial */
@@ -712,7 +728,7 @@ async function llaveCiclo(abrir){
 function barra(){
   if(R.tab==='his'||R.tab==='bit'||R.tab==='ava'||R.tab==='sol'||R.tab==='adm'||R.tab==='pre'||R.tab==='top')return '';
   const S=R.S;let sel='';
-  if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')</option>').join('')+'</select>';
+  if(S.deps.length>1)sel='<select id="selDep"><option value="">'+(S.nivel==='GERENCIAL'?'Seleccione un departamento…':'Departamento…')+'</option>'+S.deps.map(d=>'<option'+(d===R.dep?' selected':'')+' value="'+esc(d)+'">'+(esPar(d)?'Secretaria par · '+esc(((S.personas||{})[d]||[]).map(x=>titulo(x.n)).join(', ')):esc(titulo(d))+' ('+((S.personas||{})[d]||[]).length+')')+'</option>').join('')+'</select>';
   else sel='<span class="fixed">'+esc(titulo(R.dep))+'</span>';
   const ro=soloLectura()?'<span class="tag t-gr">Ciclo anterior · solo lectura</span>':'';
   // Un solo buscador: quien ve varios departamentos usa el de arriba (busca en todos); la secretaria filtra su lista aquí
@@ -784,7 +800,7 @@ function vResolver(){
       (g.it.length-g.ab?'<span class="tag t-ok">'+(g.it.length-g.ab)+' resuelto'+(g.it.length-g.ab>1?'s':'')+'</span>':'');};
   const html=grupos.map(g=>{const gid='grp_'+clave(g.p.n),on=solo||!!R.open[gid];
     return '<div class="grp'+(on?' on':'')+(g.ab?'':' done')+'"><button type="button" class="gh" data-abrir="'+gid+'"><span class="car">▸</span><span class="gn">'+esc(titulo(g.p.n))+'<small>'+esc([g.p.num?'N° '+g.p.num:'',g.p.cargo].filter(Boolean).join(' · '))+'</small></span><span class="gc">'+cuenta(g)+'</span></button>'+
-      (on?'<div class="gb">'+g.it.map(x=>itemPend(x,puede,true)).join('')+'</div>':'')+'</div>';}).join('');
+      (on?'<div class="gb">'+(bloqPers(g.p)?'<div class="banner ro" style="margin:8px 0"><span>'+esc(bloqPers(g.p))+'</span></div>':'')+g.it.map(x=>itemPend(x,puede&&!bloqPers(g.p),true)).join('')+'</div>':'')+'</div>';}).join('');
   const nP=grupos.filter(g=>g.ab).length;
   return ban+lista+'<div class="card"><h2>Por resolver <small>'+(grupos.length?nP+' de '+grupos.length+' colaborador'+(grupos.length>1?'es':'')+' con días abiertos · toque un nombre para ver sus días':'')+'</small></h2>'+
     (grupos.length?html:'<div class="empty">No hay días con problemas en este departamento.</div>')+'</div>';
@@ -963,8 +979,8 @@ function vControlMensual(){
   const C=cmEstado();
   const cab='<div class="card"><h2>Control mensual de inasistencia y tardanzas <small>formato de la Dirección de Personal · mes calendario · RIP arts. 11 y 12</small>'+
     '<span style="margin-left:auto;display:flex;gap:6px;align-items:center"><label style="font-size:13px">Mes <input type="month" id="cmMes" value="'+esc(C.mes)+'" max="'+sello().slice(0,7)+'" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit"></label>'+
-    (C.data?(cmEmitido(C)?'<button class="btn pri sm" type="button" id="cmPdf">PDF · versión '+cmEmitido(C).version+'</button><button class="btn ghost sm" type="button" id="cmXls">Excel</button>'+(nivel()!=='SECRETARIA'?'<button class="btn ghost sm" type="button" id="cmReab">Reabrir para corregir</button>':''):
-      '<button class="btn ghost sm" type="button" id="cmPdf">Vista previa (borrador)</button><button class="btn ghost sm" type="button" id="cmXls">Excel (borrador)</button>'+(nivel()!=='JEFE'&&C.data.est?'<button class="btn pri sm" type="button" id="cmEmit"'+(cmPuedeEmitir(C)?'':' disabled title="Se emite cuando termina el mes"')+'>Emitir el control</button>':''))+
+    (C.data?(cmEmitido(C)?'<button class="btn pri sm" type="button" id="cmPdf">PDF · versión '+cmEmitido(C).version+'</button><button class="btn ghost sm" type="button" id="cmXls">Excel</button>'+(nivel()!=='SECRETARIA'&&!esPar(C.dep)?'<button class="btn ghost sm" type="button" id="cmReab">Reabrir para corregir</button>':''):
+      '<button class="btn ghost sm" type="button" id="cmPdf">Vista previa (borrador)</button><button class="btn ghost sm" type="button" id="cmXls">Excel (borrador)</button>'+(nivel()!=='JEFE'&&!esPar(C.dep)&&C.data.est?'<button class="btn pri sm" type="button" id="cmEmit"'+(cmPuedeEmitir(C)?'':' disabled title="Se emite cuando termina el mes"')+'>Emitir el control</button>':''))+
       '<button class="btn ghost sm" type="button" id="cmRec" title="Volver a leer">↻</button>':'')+'</span></h2>';
   if(!C.dep)return cab+'<div class="empty">Seleccione un departamento arriba.</div></div>';
   cmCargar();
@@ -986,11 +1002,11 @@ function vControlMensual(){
     '<div style="overflow:auto;padding:0 14px 12px"><table class="cmt" style="border-collapse:collapse;font-size:12px;min-width:100%"><thead><tr><th rowspan="2" style="text-align:left;min-width:170px;position:sticky;left:0;background:var(--card,#fff)">Nombre</th>'+
     dias.map(f=>'<th style="padding:2px 3px;'+(cmNoLab(f)?'background:#e3e7ee':'')+'">'+CM_LET[cmDow(f)]+'</th>').join('')+'<th rowspan="2" style="text-align:left;min-width:260px">Observaciones</th></tr><tr>'+
     dias.map(f=>'<th style="padding:2px 3px;font-weight:600;'+(cmNoLab(f)?'background:#e3e7ee':'')+'" title="'+esc(FERIADOS[f]||DIAS_CONCEDIDOS[f]||'')+'">'+(+f.slice(8))+'</th>').join('')+'</tr></thead><tbody>'+
-    rows.map((r,i)=>'<tr><td style="position:sticky;left:0;background:var(--card,#fff);padding:4px 6px;border-top:1px solid var(--line)"><b>'+(i+1)+'.</b> '+esc(titulo(r.p.n))+'</td>'+
+    rows.map((r,i)=>'<tr><td style="position:sticky;left:0;background:var(--card,#fff);padding:4px 6px;border-top:1px solid var(--line)"><b>'+(i+1)+'.</b> '+esc(titulo(r.p.n))+(!E&&bloqPers(r.p)?'<br><small class="muted" style="font-weight:400">'+(cedN(r.p.ced)===cedN(R.S.cedula)?'la registra su par':'la registra su par o la Dirección')+'</small>':'')+'</td>'+
       dias.map(f=>{const c=r.cod[f]||'',t=r.tard.find(x=>x.f===f),sel=C.sel&&C.sel.i===i&&C.sel.f===f;
         return '<td style="text-align:center;padding:3px 2px;border-top:1px solid var(--line);border-left:1px solid #eef1f5;'+(cmNoLab(f)?'background:#e3e7ee;':'')+(sel?'outline:2px solid #f0a500;':'')+'">'+
-          (E?'<span style="font-weight:700;color:'+cmColor(c)+';'+(r.man[f]?'text-decoration:underline dotted':'')+'">'+c+'</span>':'<button type="button" data-cmt="'+i+'|'+f+'" title="'+esc(t?t.llega+' · '+t.min+' min · '+t.n+'.ª del mes':(c?(CM_ROJO[c]||CM_AZUL[c]||c):'Poner un código'))+'" style="border:0;background:none;cursor:pointer;font:inherit;font-weight:700;color:'+cmColor(c)+';padding:0;min-width:16px;min-height:16px;'+(r.man[f]?'text-decoration:underline dotted':'')+'">'+c+'</button>')+'</td>';}).join('')+
-      '<td style="padding:4px 6px;border-top:1px solid var(--line);font-size:11.5px">'+esc(cmObsTxt(r))+(E?'':' <button type="button" class="btn ghost sm" data-cmobs="'+i+'" style="padding:1px 6px">✎</button>')+'</td></tr>').join('')+'</tbody></table></div>';
+          (E||bloqPers(r.p)?'<span style="font-weight:700;color:'+cmColor(c)+';'+(r.man[f]?'text-decoration:underline dotted':'')+'">'+c+'</span>':'<button type="button" data-cmt="'+i+'|'+f+'" title="'+esc(t?t.llega+' · '+t.min+' min · '+t.n+'.ª del mes':(c?(CM_ROJO[c]||CM_AZUL[c]||c):'Poner un código'))+'" style="border:0;background:none;cursor:pointer;font:inherit;font-weight:700;color:'+cmColor(c)+';padding:0;min-width:16px;min-height:16px;'+(r.man[f]?'text-decoration:underline dotted':'')+'">'+c+'</button>')+'</td>';}).join('')+
+      '<td style="padding:4px 6px;border-top:1px solid var(--line);font-size:11.5px">'+esc(cmObsTxt(r))+(E||bloqPers(r.p)?'':' <button type="button" class="btn ghost sm" data-cmobs="'+i+'" style="padding:1px 6px">✎</button>')+'</td></tr>').join('')+'</tbody></table></div>';
   // Panel de la casilla elegida: código a mano y, si hubo tardanza, justificarla
   if(C.sel){const r=rows[C.sel.i],f=C.sel.f,t=r&&r.tard.find(x=>x.f===f);
     if(r){const ya=(D.srv||[]).find(x=>x.tipo==='COD'&&norm(x.nombre)===norm(r.p.n)&&x.fecha===f),yaC=ya?String(ya.motivo).split('|')[0]:'',yaN=ya?String(ya.motivo).split('|').slice(1).join('|'):'';
@@ -1114,6 +1130,14 @@ function topGuardar(ced,nombre,deps){
   encolar('v3_topologia_guardar',{cedula:ced,nivel:T.nivel,deps:deps.join('|')},(T.nivel==='JEFE'?'Jefe':'Secretaria')+' · '+titulo(nombre)+' → '+(deps.length?deps.map(titulo).join(', '):'sin departamentos'));
   render();
 }
+function topParSel(n,nodos,D){
+  const P=D.pares||{},mia=P[cedN(n.ced)],par=mia&&nodos.find(x=>cedN(x.ced)===cedN(mia.ced));
+  const cubre=Object.keys(P).filter(k=>cedN(P[k].ced)===cedN(n.ced)).map(k=>{const x=nodos.find(y=>cedN(y.ced)===k);return x?titulo(x.nombre):'';}).filter(Boolean);
+  return '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12.5px"><label class="muted" style="display:block;margin-bottom:4px">Sus propios tiempos los lleva</label>'+
+    '<select data-toppar="'+esc(n.ced)+'" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px'+(mia?'':';border-color:#e9b949;background:#fffbe8')+'"><option value="">La Dirección (sin secretaria par)</option>'+
+    nodos.filter(x=>cedN(x.ced)!==cedN(n.ced)).map(x=>'<option value="'+esc(x.ced)+'"'+(mia&&cedN(mia.ced)===cedN(x.ced)?' selected':'')+'>'+esc(titulo(x.nombre))+(x.deps.some(d=>n.deps.indexOf(d)>=0)?' · atiende su mismo grupo':'')+'</option>').join('')+'</select>'+
+    (cubre.length?'<div class="muted" style="margin-top:4px">Ella lleva los tiempos de: <b>'+esc(cubre.join(', '))+'</b></div>':'')+'</div>';
+}
 function vTopologia(){
   if(nivel()!=='GERENCIAL')return '<div class="card"><div class="empty">Solo la Dirección arma la topología.</div></div>';
   const T=topCargar();
@@ -1135,7 +1159,8 @@ function vTopologia(){
       '<div style="flex:1;min-width:0"><b>'+esc(titulo(n.nombre))+'</b><div class="muted" style="font-size:12.5px">'+n.deps.length+' departamento'+(n.deps.length===1?'':'s')+' · '+tp+' personas</div></div>'+
       '<button class="btn ghost sm" type="button" data-topquitar="'+esc(n.ced)+'" title="Quitarle todos los departamentos">Quitar</button></div>'+
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">'+(n.deps.length?n.deps.map(d=>'<span class="tag t-cap" style="display:inline-flex;gap:6px;align-items:center;padding:4px 8px">'+esc(titulo(d))+' · '+(D.deps[d]||0)+(cub[d]&&cub[d].length>1?' <b title="También la atiende '+esc(cub[d].filter(x=>x!==n.nombre).map(titulo).join(', '))+'">⚑</b>':'')+'<button type="button" data-topdel="'+esc(n.ced)+'|'+esc(d)+'" style="border:0;background:none;cursor:pointer;font-weight:700;color:inherit;padding:0 0 0 2px" aria-label="Quitar '+esc(titulo(d))+'">×</button></span>').join(''):'<span class="muted" style="font-size:13px">Sin departamentos</span>')+'</div>'+
-      '<select data-topadd="'+esc(n.ced)+'" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px"><option value="">+ Agregar departamento…</option>'+opcDep(n.deps)+'</select></div>';}).join('')+
+      '<select data-topadd="'+esc(n.ced)+'" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px"><option value="">+ Agregar departamento…</option>'+opcDep(n.deps)+'</select>'+
+      (T.nivel!=='JEFE'?topParSel(n,nodos,D):'')+'</div>';}).join('')+
     '<div style="border:2px dashed var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;justify-content:center">'+
       (T.nuevo?'<b style="font-size:13.5px">Nueva '+etq+'</b><input id="topQ" placeholder="Buscar en el padrón por nombre o cédula" value="'+esc(T.q||'')+'" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px">'+
         (T.q&&T.q.length>=2?'<div style="max-height:180px;overflow:auto">'+D.gente.filter(g=>norm(g.nombre+' '+g.ced).indexOf(norm(T.q))>=0&&!nodos.some(n=>n.ced===g.ced)).slice(0,8).map(g=>'<button type="button" class="btn ghost sm" style="display:block;width:100%;text-align:left;margin-bottom:4px" data-topnuevo="'+esc(g.ced)+'|'+esc(g.nombre)+'"><b>'+esc(titulo(g.nombre))+'</b> · '+esc(g.cargo||'')+' · '+esc(titulo(g.dep||'sin depto'))+'</button>').join('')+'</div>':'')+
@@ -1261,11 +1286,11 @@ function empPasos(p,P){
     '<div style="font-size:13px">'+esc(paso[2])+'</div>'+empCorteForm(paso[0],p)+
     '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'+(i>0?'<button class="btn ghost sm" type="button" data-ft="'+EMP_PASOS[i-1][0]+'">← Anterior</button>':'')+
     (i<EMP_PASOS.length-1?'<button class="btn pri sm" type="button" data-ft="'+EMP_PASOS[i+1][0]+'">Siguiente: '+EMP_PASOS[i+1][1]+' →</button>':'')+
-    (!hecho?'<button class="btn good sm" type="button" id="empConf" style="margin-left:auto"'+(soloLectura()||(E.noSrv)?' disabled':'')+'>Confirmar empalme de '+esc(titulo(p.n).split(' ')[0])+'</button>':'')+'</div></div>';
+    (!hecho?'<button class="btn good sm" type="button" id="empConf" style="margin-left:auto"'+(soloLectura()||(E.noSrv)||bloqPers(p)?' disabled title="'+esc(bloqPers(p))+'"':'')+'>Confirmar empalme de '+esc(titulo(p.n).split(' ')[0])+'</button>':'')+'</div></div>';
 }
 /* Captura rápida del corte (versión de la secretaria). Todo va por la cola: la pantalla cambia al instante. */
 function empCorteForm(k,p){
-  const P=R.pers[norm(p.jn||p.n)],ro=soloLectura(),inp='padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px';
+  const P=R.pers[norm(p.jn||p.n)],ro=soloLectura()||!!bloqPers(p),inp='padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px';
   const caja=c=>'<div style="background:#fff;border-radius:10px;padding:8px 10px;margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px">'+c+'</div>';
   if(!P)return caja('<span class="spin"></span> Leyendo la ficha…');
   if(k==='txt'){const T=P.txt||{},ya=T.empalme_registrado&&String(T.empalme_fecha_corte||'').slice(0,10)===EMP_CORTE,h=+T.empalme_horas||0;
@@ -1443,9 +1468,10 @@ function vFicha(){
   else if(R.ft==='hst')cuerpo=fHistorial(p,P);
   else{cuerpo='<div id="legSlot"></div>';const e=p.jn||p.n,f=R.ft;Promise.resolve().then(()=>legMontar(e,f));}
   return '<div class="card"><div class="fhead"><div><button class="btn ghost sm" type="button" id="volver">← Volver</button></div>'+
-    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>Período: '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small>'+(!soloLectura()&&!p.baja&&!apruebaP()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+(!p.baja&&p.ced?'<button class="btn ghost sm" type="button" data-pincod="'+esc(p.ced)+'|'+esc(p.n)+'" title="Para quien olvidó su PIN">Código temporal de PIN</button>':'')+'</div></div>'+
+    '<div style="flex:1;min-width:220px"><b>'+esc(titulo(p.n))+'</b><small>'+esc([p.ced,p.cargo,titulo(R.dep),p.num?'N° '+p.num:''].filter(Boolean).join(' · '))+'</small></div><div class="fper"><small>Período: '+fds(R.D.ciclo.from)+' al '+fds(R.D.ciclo.to)+'</small>'+(!soloLectura()&&!p.baja&&!apruebaP()&&cedN(p.ced)!==cedN(R.S.cedula)&&!esPar()?'<button class="btn ghost sm" type="button" data-pbaja="'+esc(p.n)+'">Solicitar baja</button>':'')+(!p.baja&&p.ced&&!bloqPers(p)?'<button class="btn ghost sm" type="button" data-pincod="'+esc(p.ced)+'|'+esc(p.n)+'" title="Para quien olvidó su PIN">Código temporal de PIN</button>':'')+'</div></div>'+
     (R.open['baja_'+clave(p.n)]?'<div style="padding:10px 14px;border-bottom:1px solid var(--line)">'+solForm('baja_'+clave(p.n),R.dep,{nombre:p.n},'BAJA')+'</div>':'')+
     (R.empFic===p.n?empPasos(p,P):'')+
+    (bloqPers(p)?'<div class="banner ro" style="margin:10px 14px"><span><b>Solo lectura.</b> '+esc(bloqPers(p))+'</span></div>':'')+
     '<div class="ft">'+ft.map(t=>'<button type="button" data-ft="'+t[0]+'" class="'+(R.ft===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+cuerpo+'</div>';
 }
 /* Pestaña Historial: lo generado y pagado en cada ciclo publicado (rh_historial.json) + totales del libro de T.C. */
@@ -1471,7 +1497,7 @@ function fHistorial(p,P){
   return h;
 }
 function fAsistencia(p){
-  const editable=!soloLectura()&&estadoDep()==='ABIERTO'&&nivel()!=='JEFE';
+  const editable=!soloLectura()&&estadoDep()==='ABIERTO'&&nivel()!=='JEFE'&&!bloqPers(p);
   if(!p.asi.length)return '<div class="empty">No hay marcaciones de esta persona en el ciclo.</div>';
   const tard=tardanzas(p);
   return '<div class="acts" style="border-top:0;border-bottom:1px solid var(--line)"><button class="btn pri sm" type="button" id="pdfAsi">Generar PDF</button><button class="btn ghost sm" type="button" id="xlsAsi">Generar Excel</button><span class="why">Los sábados, domingos y feriados aparecen resaltados.</span></div>'+
@@ -1995,7 +2021,7 @@ function lisRevision(L){
   if(otraFecha)h+='<div class="banner w" style="margin:12px 14px 0"><span>La lista dice <b>'+fds(j.fecha_leida)+'</b> y usted eligió <b>'+fds(L.fecha)+'</b>.</span><button class="btn ghost sm" type="button" id="lisUsarFecha">Usar '+fds(j.fecha_leida)+'</button></div>';
   h+='<div class="lisrev"><div class="lisfoto'+(L.zoom?' zoom':'')+'" id="lisFotoBox">'+((L.fotos&&L.fotos.length?L.fotos:[L.foto]).map((u,i,a)=>(a.length>1?'<div style="font-size:12px;padding:4px 8px;background:#e8edf3;color:#334">Página '+(i+1)+' de '+a.length+'</div>':'')+'<img src="'+u+'" alt="Lista, página '+(i+1)+'">').join(''))+'</div><div style="overflow:auto">'+
     '<table class="lisg"><thead><tr><th>Colaborador</th><th>Entrada</th><th>Alm. salida</th><th>Alm. regreso</th><th>Salida</th><th>Novedad</th></tr></thead><tbody>'+
-    L.filas.map((r,i)=>'<tr data-lisi="'+i+'" class="'+(r.vacia?'vacia':'')+'"><td><b>'+esc(titulo(r.n))+'</b>'+(r.pend||solPend(R.dep).some(o=>o.tipo==='ALTA'&&norm(o.nombre)===norm(r.n))?' <span class="tag t-rev">alta por aprobar</span>':'')+'<span class="ley">'+(r.vacia?'no aparece en la lista leída':'escrito: '+esc(r.leido)+((r.conf.nombre||1)<LIS_DUDA?' · <b style="color:var(--warn)">confirme el nombre</b>':''))+'</span></td>'+
+    L.filas.map((r,i)=>'<tr data-lisi="'+i+'" class="'+(r.vacia?'vacia':'')+(norm(r.n)===norm(R.S.nombre)?' propia':'')+'"><td><b>'+esc(titulo(r.n))+'</b>'+(norm(r.n)===norm(R.S.nombre)?' <span class="tag t-gr" title="Se guarda tal como se leyó de la foto. Si hay que corregirla, la corrige su secretaria par.">su fila · como se leyó</span>':'')+(r.pend||solPend(R.dep).some(o=>o.tipo==='ALTA'&&norm(o.nombre)===norm(r.n))?' <span class="tag t-rev">alta por aprobar</span>':'')+'<span class="ley">'+(r.vacia?'no aparece en la lista leída':'escrito: '+esc(r.leido)+((r.conf.nombre||1)<LIS_DUDA?' · <b style="color:var(--warn)">confirme el nombre</b>':''))+'</span></td>'+
       lisCelda(r,'e',0,r.conf.entrada)+lisCelda(r,'as',1,r.conf.almuerzo)+lisCelda(r,'ar',2,r.conf.almuerzo)+lisCelda(r,'s',3,r.conf.salida)+
       '<td><input class="nov" data-lis="nov" value="'+esc(r.nov)+'" placeholder="Vacaciones, TXT…"></td></tr>').join('')+
     '</tbody></table>';
@@ -2081,6 +2107,7 @@ async function lisGuardar(){
   if(raras&&!await dlgSi(raras+' persona(s) tienen la salida antes de la entrada. ¿Guardar así?'))return;
   if(L.est&&L.est[L.fecha]&&!await dlgSi('Ya hay una lista guardada del '+fds(L.fecha)+'. ¿Reemplazarla con esta?'))return;
   encolar('v3_lista_guardar',{depto:R.dep,fecha:L.fecha,filas:JSON.stringify(filas),foto:L.res&&L.res.foto||''},'Lista física · '+titulo(R.dep)+' '+fds(L.fecha));
+  if(filas.some(f=>norm(f.n)===norm(R.S.nombre)))toast('Su propia fila se guarda tal como se leyó de la foto. Si hay que corregirla, la corrige su secretaria par.',6000);
   (L.est||(L.est={}))[L.fecha]={n:filas.length,quien:R.S.nombre,ts:sello()};
   filas.forEach(r=>{const g=gente(R.dep).find(p=>norm(p.n)===norm(r.n));if(g)delete R.pers[norm(g.jn||g.n)];});
   L.res=null;L.filas=null;L.sueltas=[];L.foto='';L.fotos=[];L.fecha='';
@@ -2109,7 +2136,7 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('input',e=>{
   const k=e.target.dataset&&e.target.dataset.lis;if(!k||!R.lis||!R.lis.filas)return;
-  const tr=e.target.closest('tr[data-lisi]');if(!tr)return;const r=R.lis.filas[+tr.dataset.lisi];r[k]=e.target.value;
+  const tr=e.target.closest('tr[data-lisi]');if(!tr)return;if(tr.classList.contains('propia')){render();toast('Su propia fila se guarda tal como se leyó. Si hay que corregirla, la corrige su secretaria par.');return;}const r=R.lis.filas[+tr.dataset.lisi];r[k]=e.target.value;
   if(r.vacia&&e.target.value)r.vacia=false;if(k!=='nov')(r.ok=r.ok||{})[k]=true;   // la secretaria la corrigió: queda como revisada
   const td=e.target.closest('td');if(td&&td.classList.contains('duda')){td.classList.remove('duda');const l=td.querySelector('.ley');if(l)l.remove();}
 });
@@ -2411,6 +2438,10 @@ document.addEventListener('change',e=>{
     T.data.gente.forEach(g=>{if(g.ced===mv.ced)g.dep=dep;});if(mv.dep&&T.data.deps[mv.dep])T.data.deps[mv.dep]--;T.data.deps[dep]=(T.data.deps[dep]||0)+1;T.data.sinDep=(T.data.sinDep||[]).filter(x=>x.ced!==mv.ced);
     encolar('v3_persona_depto',{cedula:mv.ced,depto:dep},'Departamento · '+titulo(mv.nombre)+' → '+titulo(dep));T.mov=null;T.movQ='';render();return;}
   if(e.target.id==='cmMes'&&/^\d{4}-\d{2}$/.test(e.target.value)){cmEstado().mes=e.target.value;render();return;}
+  if(e.target.dataset&&e.target.dataset.toppar!=null){const T=R.top,ced=e.target.dataset.toppar,par=e.target.value,nodos=topNodos(T),sec=nodos.find(x=>x.ced===ced),pn=nodos.find(x=>x.ced===par);
+    dlgSi(par?'¿'+titulo(pn?pn.nombre:par)+' llevará los tiempos de '+titulo(sec?sec.nombre:ced)+'? Solo verá y registrará a esa persona, no a su grupo.':'¿Los tiempos de '+titulo(sec?sec.nombre:ced)+' los llevará la Dirección?').then(ok=>{if(!ok){render();return;}
+    T.data.pares=T.data.pares||{};if(par)T.data.pares[cedN(ced)]={ced:par,nombre:pn?pn.nombre:par};else delete T.data.pares[cedN(ced)];
+    encolar('v3_par_guardar',{cedula:ced,par:par},'Secretaria par · '+titulo(sec?sec.nombre:ced));render();});return;}
   if(e.target.dataset&&e.target.dataset.topadd!=null&&e.target.value){const ced=e.target.dataset.topadd,n=topNodos(R.top).find(x=>x.ced===ced);if(n)topGuardar(ced,n.nombre,n.deps.concat([e.target.value]));return;}
   if(e.target.dataset&&e.target.dataset.topdep!=null&&e.target.value){const [ced,nom]=e.target.dataset.topdep.split('|'),dep=e.target.value;R.top.data.sinDep=R.top.data.sinDep.filter(x=>x.ced!==ced);R.top.data.deps[dep]=(R.top.data.deps[dep]||0)+1;
     encolar('v3_persona_depto',{cedula:ced,depto:dep},'Departamento · '+titulo(nom)+' → '+titulo(dep));render();return;}
@@ -3508,7 +3539,7 @@ function legMontar(emp,ft){
   const s=document.getElementById('legSlot'); if(!s) return; s.replaceWith(LEG);
   document.getElementById('res-txt').hidden=ft!=='txt';document.getElementById('res-art18').hidden=ft!=='a18';
   document.getElementById('res-vac').hidden=ft!=='vac'; document.getElementById('res-inc').hidden=ft!=='inc';
-  EMP_ACTUAL=emp; ULTIMA={modo:'uno',valor:emp,desde:R.D.ciclo.from,hasta:R.D.ciclo.to}; window.ADMIN={activo:!!R.pin,pin:R.pin};
+  EMP_ACTUAL=emp; ULTIMA={modo:'uno',valor:emp,desde:R.D.ciclo.from,hasta:R.D.ciclo.to}; const pB=gente(R.dep).find(x=>(x.jn||x.n)===emp); window.ADMIN={activo:!!R.pin&&!bloqPers(pB),pin:R.pin};
   document.getElementById('f-desde').value=R.D.ciclo.from; document.getElementById('f-hasta').value=R.D.ciclo.to;
   if(LEG.emp!==emp){ legReiniciar(); LEG.emp=emp; window.__txtModo={activo:false,habilitado:false}; window.__txtAjustes={}; }
   if(ft==='txt'&&!LEG.cargados.txt){ LEG.cargados.txt=1; cargarTxt(emp); }
