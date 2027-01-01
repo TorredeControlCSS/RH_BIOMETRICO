@@ -136,6 +136,8 @@ const AVISOS=[
    ayuda:'Avise dentro de las 2 primeras horas de su horario (Art. 16). Si es por enfermedad de más de un día, o cae lunes, viernes o junto a un feriado, entregue el certificado de incapacidad a su jefe dentro de los 2 días hábiles después de volver.'},
   {id:'saldré antes',g:'av',t:'Saldré antes',ico:'antes',campos:['fecha','hora'],etHora:'Salgo a las'},
   {id:'cita médica',g:'av',t:'Cita médica',ico:'cita',campos:['fecha','hora'],etHora:'Hora de la cita',foto:'constancia',ayuda:'Al volver, entregue a su jefe la constancia de asistencia firmada por quien lo atendió (Art. 17).'},
+  {id:'informe de misión',g:'av',t:'Informe de misión',ico:'mision',campos:['fecha','hora','dest','transp'],etHora:'Hora de llegada',notaObl:true,etNota:'Resultado de la misión',volante:'mision',
+   ayuda:'Al terminar una misión oficial, entregue a su jefe un informe con el resultado (Art. 101 del reglamento). También sirve de constancia para los viáticos. Se genera un PDF para la firma de su jefe.'},
   {id:'otro',g:'av',t:'Otro',ico:'otro',campos:['fecha'],notaObl:true}];
 
 const $=id=>document.getElementById(id);
@@ -382,7 +384,8 @@ const ISO=(()=>{const w=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="current
   falta:w('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M9.5 13.5l5 5M14.5 13.5l-5 5"/>'),
   antes:w('<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>'),
   cita:w('<path d="M6 3v6a4 4 0 008 0V3"/><path d="M10 13v3a4 4 0 008 0v-2"/><circle cx="18" cy="12" r="2"/>'),
-  otro:w('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>')};})();
+  otro:w('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'),
+  mision:w('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10h7M8.5 13.5h4.5M9 17.5l1.6 1.5 3.4-3.4"/>')};})();
 const ICO={hoy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/></svg>',
   mt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   av:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>',
@@ -410,7 +413,7 @@ function vHoy(){
     '<button class="bigbtn'+(tipo==='SALIDA'?' sal':'')+'" id="bMarca">'+(tipo==='ENTRADA'?'Marcar entrada':'Marcar salida')+'<small>Solo dentro del CEDIS Panamá</small></button>'+
     '<div class="pos" id="posbox"></div>'+
     '<button class="btn ghost block" id="bMision">Estoy en misión oficial fuera de DINALOG</button></div>'+
-    (L.length?'<ul class="lista" style="margin-top:8px">'+L.map(m=>'<li><span class="h">'+hora12(m.hora)+'</span><span class="x">'+(m.tipo==='ENTRADA'?'Entrada':m.tipo==='SALIDA'?'Salida':'Llegada')+' · '+esc(titulo(m.lugar||''))+(m.motivo?'<small>'+esc(m.motivo)+'</small>':'')+'</span>'+estTag(m)+'</li>').join('')+'</ul>':'<p class="muted small" style="margin:10px 0 0;text-align:center">Aún no ha marcado hoy.</p>')+
+    (L.length?'<ul class="lista" style="margin-top:8px">'+L.map(m=>'<li><span class="h">'+hora12(m.hora)+'</span><span class="x">'+(m.tipo==='ENTRADA'?'Entrada':m.tipo==='SALIDA'?'Salida':'Llegada')+' · '+esc(titulo(m.lugar||''))+(m.motivo?'<small>'+esc(m.motivo)+'</small>':'')+(m.tipo==='LLEGADA'&&m.estado!=='ERROR'?(S.avisos.some(a=>a.ref===m.id)?'<small style="color:var(--ok,#1f7a3a)">Informe de misión enviado</small>':'<small><button type="button" class="btn ghost" style="margin-top:6px;padding:6px 10px;font-size:12.5px" data-inf="'+esc(m.id)+'">Escribir el informe de la misión</button></small>'):'')+'</span>'+estTag(m)+'</li>').join('')+'</ul>':'<p class="muted small" style="margin:10px 0 0;text-align:center">Aún no ha marcado hoy.</p>')+
     '<p class="muted small" style="margin:10px 0 0">El reloj biométrico sigue siendo el registro oficial. Esta marca sirve para saber quién está presente hoy.</p></div>';
   h+=tarjetaInstalar();
   h+='<div class="tiles">'+
@@ -565,19 +568,21 @@ function vAvisos(){
        (c.indexOf('hora')>=0?'<div class="fld"><label>'+(T.etHora||'Hora')+'</label><input type="time" id="fHora" value="'+(F.hora||'')+'"></div>':'<div></div>')+'</div>')+
       (c.indexOf('desde')>=0?'<div class="row2"><div class="fld"><label>A partir de las</label><input type="time" id="fDesde" value="'+(F.desde||'07:30')+'"></div><div class="fld"><label>Horas</label><input type="number" id="fHoras" min="0.5" max="8" step="0.5" value="'+(F.horas||'')+'" placeholder="Ej.: 4"></div></div>'+
         (fin?'<p class="small" style="margin:-4px 0 10px">Hasta las <b>'+hora12(fin)+'</b></p>':''):'')+
+      (c.indexOf('dest')>=0?'<div class="fld"><label>Destino (unidad ejecutora o lugar)</label><input id="fDest" list="dlUes" maxlength="120" value="'+esc(F.dest||'')+'" placeholder="Ej.: Policlínica de San Miguelito"><datalist id="dlUes">'+Object.keys(S.ues||{}).map(k=>'<option value="'+esc((S.ues[k].nombre)||titulo(k))+'">').join('')+'</datalist></div>':'')+
+      (c.indexOf('transp')>=0?'<div class="fld"><label>Transporte</label><select id="fTransp">'+['Vehículo de la institución','Transporte propio o público'].map(o=>'<option'+(F.transp===o?' selected':'')+'>'+o+'</option>').join('')+'</select></div>':'')+
       ctx.map(x=>'<div class="pos '+x.k+'" style="margin-bottom:8px">'+x.t+'</div>').join('')+
-      '<div class="fld"><label>'+(T.g==='sol'?'Objeto del permiso':'Motivo')+(T.notaObl?'':' (opcional)')+'</label><textarea id="fNota" maxlength="500" placeholder="'+(T.g==='sol'?'Ej.: diligencia personal':'Ej.: accidente de tráfico en la vía')+'">'+esc(F.nota||'')+'</textarea></div>'+
+      '<div class="fld"><label>'+(T.etNota||(T.g==='sol'?'Objeto del permiso':'Motivo'))+(T.notaObl?'':' (opcional)')+'</label><textarea id="fNota" maxlength="'+(T.volante==='mision'?420:500)+'" placeholder="'+(T.volante==='mision'?'Qué se hizo y cómo quedó. Ej.: se entregó el pedido mensual; la unidad recibió 12 renglones completos':T.g==='sol'?'Ej.: diligencia personal':'Ej.: accidente de tráfico en la vía')+'">'+esc(F.nota||'')+'</textarea></div>'+
       (T.foto?'<div class="foto">'+(S.foto?'<img src="'+S.foto+'" alt="Foto adjunta"><button class="btn ghost" id="bQuitarFoto">Quitar foto</button>':'<label class="btn ghost" style="flex:1">Foto de la '+T.foto+' (opcional)<input type="file" id="fFoto" accept="image/*" capture="environment" hidden></label>')+'</div><p class="muted small" style="margin:4px 0 0">Solo para adelantarla a RH: no reemplaza entregar el documento original a su jefe.</p>':'')+
-      '<button class="btn pri block" id="bAviso" style="margin-top:12px"'+(bloq?' disabled':'')+'>'+(T.g==='sol'?'Enviar solicitud y generar volante':'Enviar aviso')+'</button>'+
+      '<button class="btn pri block" id="bAviso" style="margin-top:12px"'+(bloq?' disabled':'')+'>'+(T.g==='sol'?'Enviar solicitud y generar volante':T.volante?'Enviar informe y generar PDF':'Enviar aviso')+'</button>'+
       (T.g==='sol'?'<p class="muted small" style="margin:8px 0 0">La solicitud llega al panel de RH. El volante (PDF) se imprime o se comparte para que su jefe inmediato lo firme.</p>':'')+'</div>';}
   const A=S.avisos.slice().sort((a,b)=>String(b.ts||'').localeCompare(String(a.ts||'')));
   const fila=a=>{const T2=AVISOS.find(x=>x.id===a.tipo)||{t:titulo(a.tipo),ico:'otro',g:'av'};
-    const det=[a.fecha?fcorta(a.fecha)+(a.hasta?' al '+fcorta(a.hasta):''):'',a.hora?hora12(a.hora):'',a.horas?a.horas+' h':''].filter(Boolean).join(' · ');
+    const det=[a.fecha?fcorta(a.fecha)+(a.hasta?' al '+fcorta(a.hasta):''):'',a.dest||'',a.hora?hora12(a.hora):'',a.horas?a.horas+' h':''].filter(Boolean).join(' · ');
     const env=a.local||S.cola.some(c=>c.id===a.id);
     const pasos='<div class="small" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="tag '+(env?'t-blue':'t-ok')+'">'+(env?'Enviando…':'Enviado '+esc(String(a.ts||'').slice(8,10)+'/'+String(a.ts||'').slice(5,7)+' '+String(a.ts||'').slice(11,16)))+'</span><span class="muted">→</span>'+
       (a.estado==='VISTO'?'<span class="tag t-ok">Visto'+(a.visto_por?' por '+esc(titulo(a.visto_por)):'')+'</span>':a.estado==='ERROR'?'<span class="tag t-bad">No se envió</span>':'<span class="tag t-gr">Por ver</span>')+'</div>';
     return '<li style="align-items:flex-start"><span class="iso-l">'+(ISO[T2.ico]||ISO.otro)+'</span><span class="x"><b>'+esc(T2.t)+'</b><small>'+esc(det)+(a.nota?' · '+esc(a.nota):'')+(a.error?' · '+esc(a.error):'')+'</small>'+pasos+'</span>'+
-      (T2.g==='sol'?'<button class="btn ghost" style="padding:7px 10px;font-size:12.5px" data-volante="'+esc(a.id)+'">Volante</button>':'')+'</li>';};
+      (T2.g==='sol'||T2.volante?'<button class="btn ghost" style="padding:7px 10px;font-size:12.5px" data-volante="'+esc(a.id)+'">'+(T2.volante==='mision'?'PDF':'Volante')+'</button>':'')+'</li>';};
   h+='<div class="card"><h2>Mis trámites <small>últimos 45 días</small></h2>'+(A.length?'<ul class="lista">'+A.map(fila).join('')+'</ul>':'<div class="empty">Aún no ha enviado trámites.</div>')+'</div>';
   return h;
 }
@@ -585,16 +590,22 @@ function enviarAviso(){
   const T=AVISOS.find(a=>a.id===S.form.tipo);if(!T)return;
   const v=id=>{const e=$(id);return e?e.value.trim():'';};
   const a={id:uid(),tipo:T.id,fecha:v('fFecha')||hoy(),hasta:v('fHasta'),hora:v('fHora')||v('fDesde'),horas:v('fHoras'),nota:v('fNota')};
-  if(T.notaObl&&!a.nota){toast('Escriba el motivo.');return;}
+  if(T.volante==='mision'){a.dest=v('fDest');a.transp=v('fTransp');a.ref=S.form.ref||'';
+    if(!a.dest){toast('Indique el destino de la misión.');return;}
+    if(a.nota.length<15){toast('Describa el resultado de la misión (al menos una frase).');return;}
+    if(a.fecha>hoy()){toast('El informe es de una misión ya realizada.');return;}}
+  if(T.notaObl&&!a.nota){toast(T.etNota?'Escriba el '+T.etNota.toLowerCase()+'.':'Escriba el motivo.');return;}
   if(T.campos.indexOf('horas')>=0&&!(+a.horas>0)){toast('Indique las horas.');return;}
   if(T.id==='pedir vacaciones'&&!a.hasta){toast('Indique hasta qué fecha.');return;}
   if(a.hasta&&a.hasta<a.fecha){toast('La fecha "hasta" es anterior a la de inicio.');return;}
   if(contexto(T,S.form).some(x=>x.bloq)){toast('Revise lo marcado en rojo.');return;}
   const ts=ahoraPA(),reg=Object.assign({},a,{ts,estado:'NUEVO',local:true,foto:!!S.foto});
   S.avisos.push(reg);LS.set('mirh_avisos',S.avisos);
-  encolar(Object.assign({},a,{tipo:'aviso',aviso:a.tipo,ts,foto:T.foto?(S.foto||''):''}),T.t);
+  const env=Object.assign({},a,{tipo:'aviso',aviso:a.tipo,ts,foto:T.foto?(S.foto||''):''});
+  if(T.volante==='mision'){env.nota=('Destino: '+a.dest+' · Transporte: '+a.transp+' · Resultado: '+a.nota).slice(0,600);delete env.dest;delete env.transp;delete env.ref;}
+  encolar(env,T.t);
   S.form={tipo:null};S.foto='';render();
-  if(T.g==='sol'){toast('Solicitud guardada · generando el volante…');volante(reg);}else toast('Aviso guardado · se envía en segundo plano');
+  if(T.volante==='mision'){toast('Informe guardado · generando el PDF…');volante(reg);}else if(T.g==='sol'){toast('Solicitud guardada · generando el volante…');volante(reg);}else toast('Aviso guardado · se envía en segundo plano');
 }
 /* ── Volante para firma (PDF) ─────────────────────────────────────────
    Art. 18 y tiempo compensatorio: formato «Permiso de Salida» de la CSS (Cód. 02-970-22), el mismo que
@@ -612,15 +623,23 @@ async function volante(a){
   if(lg)doc.addImage(lg,'PNG',L,14,20,20);
   doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('CAJA DE SEGURO SOCIAL',W/2,20,{align:'center'});
   doc.setFontSize(10.5);doc.text('DIRECCIÓN DE PERSONAL',W/2,25.5,{align:'center'});
-  doc.setFontSize(13);doc.text(T.volante==='salida'?'PERMISO DE SALIDA':'SOLICITUD DE VACACIONES',W/2,32,{align:'center'});
-  doc.setFont('helvetica','normal');doc.setFontSize(9);if(T.volante==='salida')doc.text('Cód. 02-970-22',R,20,{align:'right'});
+  doc.setFontSize(13);doc.text(T.volante==='salida'?'PERMISO DE SALIDA':T.volante==='mision'?'INFORME DE MISIÓN OFICIAL':'SOLICITUD DE VACACIONES',W/2,32,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(9);if(T.volante==='salida')doc.text('Cód. 02-970-22',R,20,{align:'right'});if(T.volante==='mision')doc.text('RIP Art. 101',R,20,{align:'right'});
   lin(L,38,R);
   doc.setFontSize(11.5);let y=50;const d0=new Date(hoyF+'T12:00:00');
   doc.text('Panamá,',L+60,y);campo(L+76,y,14,d0.getDate());doc.text('de',L+93,y);campo(L+99,y,30,MESES[d0.getMonth()]);doc.text('de',L+132,y);campo(L+138,y,18,d0.getFullYear());
   y=64;doc.text('Sr(a):',L,y);lin(L+14,y+.6,R);
   y=73;doc.text('JEFE DE:',L,y);campo(L+20,y,R-L-20,titulo(s.depto||'Dirección Nacional de Logística'));
   y=88;const fd=new Date(a.fecha+'T12:00:00');
-  if(T.volante==='salida'){
+  if(T.volante==='mision'){
+    const M=S.marcas.L.find(x=>x.id===a.ref);
+    doc.text('Por este medio le informo el resultado de la misión oficial realizada:',L,y);
+    y=99;doc.text('Fecha:',L,y);campo(L+16,y,50,fds(a.fecha));doc.text('Llegada:',L+72,y);campo(L+90,y,28,a.hora?hora12(a.hora):'');
+    y=109;doc.text('Destino:',L,y);campo(L+18,y,R-L-18,a.dest||'');
+    y=119;doc.text('Transporte:',L,y);campo(L+25,y,R-L-25,a.transp||'');
+    y=131;doc.text('Resultado:',L,y);doc.setLineWidth(.3);doc.rect(L,134,R-L,34);doc.setFontSize(10.5);doc.text(doc.splitTextToSize(a.nota||'',R-L-6),L+3,140);doc.setFontSize(9);
+    doc.setTextColor(90);doc.text(doc.splitTextToSize(M?'Llegada registrada en Mi RH a las '+hora12(M.hora)+' en '+titulo(M.lugar||'')+(M.dist!=null?' (a '+M.dist+' m de la unidad)':'')+'.':'Sin marca de llegada en Mi RH asociada a este informe.',R-L),L,173);doc.setTextColor(0);doc.setFontSize(11.5);y=176;
+  }else if(T.volante==='salida'){
     const ini=a.hora||'07:30',fin=mmh(hmm(ini)+Math.round((+a.horas||0)*60));
     doc.text('Por este medio solicito a UD., me conceda permiso para ausentarme del lugar de trabajo,',L,y);
     y=98;doc.text('el día',L,y);campo(L+13,y,40,fd.getDate()+' de '+MESES[fd.getMonth()]);doc.text(', a partir de las',L+55,y);campo(L+85,y,24,hora12(ini));doc.text('hasta las',L+112,y);campo(L+130,y,24,hora12(fin));
@@ -638,14 +657,14 @@ async function volante(a){
   }
   y=Math.max(y+34,180);
   lin(L,y,L+70);lin(R-70,y,R);
-  doc.setFontSize(10);doc.text('Jefe de la Unidad Ejecutora',L+35,y+5,{align:'center'});doc.setFont('helvetica','bold');doc.text('V°B°',L,y-22);doc.setFont('helvetica','normal');
+  doc.setFontSize(10);doc.text(T.volante==='mision'?'Jefe inmediato (recibido)':'Jefe de la Unidad Ejecutora',L+35,y+5,{align:'center'});doc.setFont('helvetica','bold');doc.text('V°B°',L,y-22);doc.setFont('helvetica','normal');
   doc.text('Atentamente,',R-70,y-22);doc.text('Firma',R-35,y+5,{align:'center'});
   doc.setFont('helvetica','bold');doc.text(titulo(s.nombre),R-35,y+11,{align:'center'});doc.setFont('helvetica','normal');
   doc.text('Cédula '+(s.cedula||'')+(s.num?' · N° '+s.num:''),R-35,y+16,{align:'center'});doc.text(titulo(s.cargo||''),R-35,y+21,{align:'center'});
   doc.setFontSize(8);doc.setTextColor(110);doc.text('Generado en Mi RH · Dirección Nacional de Logística · '+fds(hoyF)+' '+String(a.ts||'').slice(11,16)+' · N° '+String(a.id).toUpperCase(),W/2,262,{align:'center'});
-  const nom=(T.volante==='salida'?'Permiso_salida_':'Solicitud_vacaciones_')+clave(s.nombre)+'_'+a.fecha+'.pdf';
+  const nom=(T.volante==='salida'?'Permiso_salida_':T.volante==='mision'?'Informe_mision_':'Solicitud_vacaciones_')+clave(s.nombre)+'_'+a.fecha+'.pdf';
   const blob=doc.output('blob'),file=new File([blob],nom,{type:'application/pdf'});
-  hoja('<h3>Volante listo</h3><p class="muted" style="margin:0 0 12px">'+esc(T.t)+' · '+esc(fcorta(a.fecha))+'. Imprímalo o compártalo para que su jefe inmediato lo firme.</p>'+
+  hoja('<h3>'+(T.volante==='mision'?'Informe listo':'Volante listo')+'</h3><p class="muted" style="margin:0 0 12px">'+esc(T.t)+' · '+esc(fcorta(a.fecha))+'. Imprímalo o compártalo para que su jefe inmediato lo firme.</p>'+
     '<button class="btn pri block" id="bVerPdf">Abrir el PDF</button>'+(navigator.canShare&&navigator.canShare({files:[file]})?'<button class="btn block" style="margin-top:8px" id="bCompPdf">Compartir</button>':'')+
     '<button class="btn ghost block" style="margin-top:8px" data-cerrar="1">Cerrar</button>');
   S.pdf={blob,file,nom};
@@ -672,9 +691,10 @@ document.addEventListener('click',async e=>{
   if(t.id==='bCedOtra'){S.paso='cedEdit';vPin();const i=$('cedIn');if(i){i.focus();i.select();}return;}
   if(d.k!=null){cedActual();if(S.paso==='cedEdit')S.paso='pin';if(d.k==='x')S.pin=S.pin.slice(0,-1);else if(S.pin.length<4)S.pin+=d.k;S.pinUlt=S.pin;vPin();if(S.pin.length===4)pinCompleto();return;}
   if(d.tab){S.tab=d.tab;window.scrollTo(0,0);render();return;}
+  if(d.inf){const m=S.marcas.L.find(x=>x.id===d.inf);if(m){await ues();const U=S.ues[String(m.lugar||'').toUpperCase()];S.form={tipo:'informe de misión',fecha:hoy(),hora:m.hora,dest:(U&&U.nombre)||titulo(m.lugar||''),ref:m.id,transp:'Vehículo de la institución'};S.tab='av';render();const n=$('fNota');if(n){n.scrollIntoView({block:'center'});n.focus();}}return;}
   if(d.ir){S.tab='mt';S.mt=d.ir;window.scrollTo(0,0);render();return;}
   if(d.mt){S.mt=d.mt;render();return;}
-  if(d.av){S.form={tipo:S.form.tipo===d.av?null:d.av};render();return;}
+  if(d.av){S.form={tipo:S.form.tipo===d.av?null:d.av};if(d.av==='informe de misión'&&!S.ues)ues().then(()=>{if(S.form.tipo===d.av){guardarForm();render();}});render();return;}
   if(d.cerrar){if(TABLET)clearTimeout(salir.t);cerrarHoja();return;}
   if(d.ue!=null){S.llegada.sel=d.ue;const n=$('lNota')&&$('lNota').value;pintarLlegada();if(n)$('lNota').value=n;return;}
   if(t.id==='bTema'){const n=document.documentElement.dataset.tema==='oscuro'?'claro':'oscuro';temaAplicar(n);try{localStorage.setItem('mirh_tema',n);}catch(_){}render();return;}
@@ -693,7 +713,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='bQuitarFoto'){guardarForm();S.foto='';render();return;}
   if(t.id==='bSalir'){if(!TABLET&&S.cola.length&&!await dlgSi('Hay '+S.cola.length+' envío(s) pendientes. Si sale, se envían cuando vuelva a entrar. ¿Salir?'))return;salir();return;}
 });
-function guardarForm(){const v=id=>{const e=$(id);return e?e.value:undefined;};['fecha','hasta','hora','desde','horas','nota'].forEach(k=>{const x=v('f'+k[0].toUpperCase()+k.slice(1));if(x!==undefined)S.form[k]=x;});}
+function guardarForm(){const v=id=>{const e=$(id);return e?e.value:undefined;};['fecha','hasta','hora','desde','horas','nota','dest','transp'].forEach(k=>{const x=v('f'+k[0].toUpperCase()+k.slice(1));if(x!==undefined)S.form[k]=x;});}
 document.addEventListener('change',async e=>{
   if(e.target.id==='selCyc'){S.cicloSel=e.target.value;render();return;}
   if(e.target.id==='fFoto'&&e.target.files[0]){guardarForm();try{S.foto=await comprimir(e.target.files[0]);}catch(_){toast('No se pudo leer la foto.');}render();}
