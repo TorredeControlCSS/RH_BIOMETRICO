@@ -469,7 +469,10 @@ const estadoDep=d=>((R.est[d||R.dep]||{}).estado)||'ABIERTO';
 /* ══ Cola de envío ══════════════════════════════════════════════ */
 let cola=lsGet(LS_COLA,[]);
 function colaGuardar(){lsSet(LS_COLA,cola);pintarSync();}
+// Escrituras que fijan un estado completo (no suman): si hay otra igual en espera para la misma persona, solo se manda la última
+const COALESCE={v3_topologia_guardar:p=>p.cedula+'|'+p.nivel,v3_par_guardar:p=>p.cedula,v3_persona_depto:p=>p.cedula};
 function encolar(action,params,label,local){
+  if(COALESCE[action]){const k=COALESCE[action](params);for(let i=cola.length-1;i>=0;i--){const x=cola[i];if(x.action===action&&x.st==='pend'&&!x.enviando&&COALESCE[action](x.params)===k)cola.splice(i,1);}}
   const it={id:params.id||uid(),action,params,label,autor:R.S.cedula,ts:sello(),tries:0,next:0,st:'pend',local:local||null};
   if(!it.params.id)it.params.id=it.id;
   cola.push(it);colaGuardar();vaciar();return it;
@@ -485,7 +488,9 @@ async function vaciar(){
       const it=cola.find(x=>x.st==='pend'&&x.autor===R.S.cedula&&x.next<=Date.now());
       if(!it)break;
       let j=null,red=false;
+      it.enviando=true;
       try{j=await gas(it.action,Object.assign({pin:R.pin},it.params),45000);}catch(e){red=true;}
+      delete it.enviando;
       if(red&&esLeg(it.action)){   // sin respuesta: puede haber quedado registrado; no se repite a ciegas
         it.st='err';it.err='Sin respuesta del servidor: revise el registro antes de repetirlo.';colaGuardar();
         delete R.pers[norm(it.params.employee||'')];persona(it.params.employee).then(()=>legRefrescar(it.params.employee));render();continue;
@@ -1117,8 +1122,9 @@ async function cmExcel(){
    la hoja ACCESOS_V3 a mano: los cambios viajan por la cola y la secretaria los ve al volver a entrar. */
 function topCargar(forzar){
   const T=R.top||(R.top={nivel:'SECRETARIA',data:null,cargando:false,err:'',noSrv:false,nuevo:false,q:''});
-  if(T.cargando||(T.data&&!forzar))return T;T.cargando=true;
-  gas('v3_topologia',{pin:R.pin},45000).then(j=>{if(j&&j.ok){T.data=j;T.err='';T.noSrv=false;}else if(j&&/no soportada/i.test(j.error||''))T.noSrv=true;else T.err=(j&&j.error)||'No se pudo leer.';})
+  if(!T.data&&!forzar){try{const c=JSON.parse(sessionStorage.getItem('rhv3:top:'+R.S.cedula)||'null');if(c&&c.ok)T.data=c;}catch(_){}}
+  if(T.cargando||(T.data&&!forzar&&T.fresco))return T;T.cargando=true;
+  gas('v3_topologia',{pin:R.pin},45000).then(j=>{if(j&&j.ok){const pend=cola.some(x=>x.st==='pend'&&COALESCE[x.action]);if(!pend||!T.data){T.data=j;try{sessionStorage.setItem('rhv3:top:'+R.S.cedula,JSON.stringify(j));}catch(_){}}T.fresco=true;T.err='';T.noSrv=false;}else if(j&&/no soportada/i.test(j.error||''))T.noSrv=true;else T.err=(j&&j.error)||'No se pudo leer.';})
     .catch(()=>{T.err='Sin conexión con el servidor.';}).finally(()=>{T.cargando=false;render();});
   return T;
 }
@@ -1144,6 +1150,7 @@ function vTopologia(){
   const T=topCargar();
   if(T.noSrv)return '<div class="card"><div class="empty">La topología se activa en el servidor en unos minutos.</div></div>';
   if(!T.data)return '<div class="card"><div class="empty">'+(T.err?esc(T.err):'<span class="spin"></span> Leyendo accesos y padrón…')+'</div></div>';
+  if(T.fresco){try{sessionStorage.setItem('rhv3:top:'+R.S.cedula,JSON.stringify(T.data));}catch(_){}}
   const D=T.data,deps=Object.keys(D.deps).sort((a,b)=>a.localeCompare(b,'es')),nodos=topNodos(T),cub={};
   nodos.forEach(n=>n.deps.forEach(d=>{(cub[d]=cub[d]||[]).push(n.nombre);}));
   const libres=deps.filter(d=>!cub[d]),tot=deps.reduce((s,d)=>s+D.deps[d],0),cubiertos=deps.filter(d=>cub[d]).reduce((s,d)=>s+D.deps[d],0),pct=tot?Math.round(100*cubiertos/tot):0;
