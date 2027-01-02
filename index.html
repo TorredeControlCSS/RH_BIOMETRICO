@@ -1171,29 +1171,24 @@ function vTopologia(){
       (T.nivel!=='JEFE'?topParSel(n,nodos,D):'')+'</div>';}).join('')+
     '<div style="border:2px dashed var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;justify-content:center">'+
       (T.nuevo?'<b style="font-size:13.5px">Nueva '+etq+'</b><input id="topQ" placeholder="Buscar en el padrón por nombre o cédula" value="'+esc(T.q||'')+'" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px">'+
-        (T.q&&T.q.length>=2?'<div style="max-height:180px;overflow:auto">'+D.gente.filter(g=>norm(g.nombre+' '+g.ced).indexOf(norm(T.q))>=0&&!nodos.some(n=>n.ced===g.ced)).slice(0,8).map(g=>'<button type="button" class="btn ghost sm" style="display:block;width:100%;text-align:left;margin-bottom:4px" data-topnuevo="'+esc(g.ced)+'|'+esc(g.nombre)+'"><b>'+esc(titulo(g.nombre))+'</b> · '+esc(g.cargo||'')+' · '+esc(titulo(g.dep||'sin depto'))+'</button>').join('')+'</div>':'')+
+        '<div id="topQres" style="max-height:180px;overflow:auto">'+topBusca(T,D,nodos)+'</div>'+
         '<button class="btn ghost sm" type="button" id="topCancel">Cancelar</button>':
        '<button class="btn sm" type="button" id="topNuevo">+ Agregar '+etq+'</button><span class="muted" style="font-size:12.5px;text-align:center">Elija a la persona del padrón y luego sus departamentos.</span>')+'</div></div>';
   // Sin cubrir
   h+='<div style="padding:4px 14px 12px"><b style="font-size:13.5px;color:var(--navy)">Departamentos sin '+etq+' ('+libres.length+')</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+
     (libres.length?libres.map(d=>'<button type="button" class="tag t-gr" style="padding:5px 9px;cursor:pointer;border:0;font:inherit;font-size:12.5px" data-topfil="'+esc(d)+'" title="Ver quiénes están en este departamento">'+esc(titulo(d))+' · '+D.deps[d]+'</button>').join(''):'<span class="tag t-ok">Todos cubiertos</span>')+'</div></div></div>';
   // Colaboradores por departamento: el padrón completo, filtrable, para revisar la lista y mover gente
-  const pq=T.movQ||'',pd=T.movDep==null?'':T.movDep,SIN='(sin)';
-  let lista=D.gente.slice().sort((x,y)=>((x.dep?0:1)-(y.dep?0:1))||String(x.dep||'').localeCompare(String(y.dep||''))||String(x.nombre).localeCompare(String(y.nombre)));
-  if(pd)lista=lista.filter(g=>pd===SIN?!g.dep:g.dep===pd);
-  if(pq.length>=2)lista=lista.filter(g=>norm(g.nombre+' '+g.ced+' '+(g.cargo||'')).indexOf(norm(pq))>=0);
+  const pq=T.movQ||'',pd=T.movDep==null?'':T.movDep,SIN='(sin)',lista=topLista(T,D);
   const sel='padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit';
   h+='<div class="card" id="topPadron"><h2>Colaboradores por departamento <small>revise la lista y mueva a quien esté en otro departamento · pasa solo a la secretaria y al jefe del nuevo</small></h2><div style="padding:10px 14px">'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="topMovFil" style="'+sel+';max-width:340px"><option value="">Todos los departamentos · '+D.gente.length+'</option>'+
       deps.map(d=>'<option value="'+esc(d)+'"'+(pd===d?' selected':'')+'>'+esc(titulo(d))+' · '+(D.deps[d]||0)+'</option>').join('')+
       '<option value="'+SIN+'"'+(pd===SIN?' selected':'')+'>Sin departamento · '+D.gente.filter(g=>!g.dep).length+'</option></select>'+
     '<input id="topMovQ" placeholder="Filtrar por nombre, cédula o cargo" value="'+esc(pq)+'" style="flex:1;min-width:220px;max-width:380px;'+sel+'">'+
-    '<span class="muted" style="font-size:12.5px">'+lista.length+' colaborador(es)</span>'+
+    '<span class="muted" style="font-size:12.5px" id="topMovN">'+lista.length+' colaborador(es)</span>'+
     '<button class="btn ghost sm" type="button" id="topMovXls" style="margin-left:auto">Descargar lista (Excel)</button></div></div>'+
-    '<div style="max-height:520px;overflow:auto"><table><thead><tr><th>Colaborador</th><th>Cédula</th><th>Cargo</th><th>Departamento</th></tr></thead><tbody>'+
-    (lista.length?lista.map(g=>'<tr><td><b>'+esc(titulo(g.nombre))+'</b></td><td class="m">'+esc(g.ced)+'</td><td>'+esc(g.cargo||'—')+'</td><td><select data-topmv="'+esc(g.ced)+'" style="'+sel+';padding:4px 6px;max-width:300px">'+
-      (g.dep?'':'<option value="">— sin departamento —</option>')+deps.map(d=>'<option value="'+esc(d)+'"'+(g.dep===d?' selected':'')+'>'+esc(titulo(d))+'</option>').join('')+'</select></td></tr>').join(''):
-      '<tr><td colspan="4" class="muted" style="text-align:center;padding:14px">Nadie coincide con el filtro.</td></tr>')+'</tbody></table></div>'+
+    '<div style="max-height:520px;overflow:auto"><table><thead><tr><th>Colaborador</th><th>Cédula</th><th>Cargo</th><th>Departamento <span class="muted" style="font-weight:400">· toque para cambiar</span></th></tr></thead><tbody id="topMovBody">'+
+    topFilas(T,D,lista,deps)+'</tbody></table></div>'+
     '<div class="muted" style="font-size:12.5px;padding:8px 14px 12px">Cambiar el departamento aquí no es un traslado de planilla (RIP art. 48): solo define qué secretaria y qué jefe atienden a la persona en este panel. Cada cambio queda en la bitácora. Los ingresos nuevos entran con su departamento cuando se aprueba el alta en Personal.</div></div>';
   // Personas sin departamento
   if((D.sinDep||[]).length)h+='<div class="card"><h2>Personas sin departamento <small>no le aparecen a ninguna secretaria · asígneles uno</small></h2><table><thead><tr><th>Colaborador</th><th>Cédula</th><th>Cargo</th><th>Estado</th><th>Departamento</th></tr></thead><tbody>'+
@@ -1201,11 +1196,38 @@ function vTopologia(){
   return h;
 }
 
+/* Rendimiento (1-ene-2027): antes cada fila llevaba un selector con todos los departamentos (≈20 000 opciones con
+   500 personas) y cada letra del buscador redibujaba la página entera. Ahora el selector se arma solo en la fila que
+   se toca, y los buscadores actualizan solo su lista. */
+function topBusca(T,D,nodos){
+  if(!(T.q&&T.q.length>=2))return '';
+  const q=norm(T.q),ya={};nodos.forEach(n=>ya[n.ced]=1);const r=[];
+  for(const g of D.gente){if(ya[g.ced])continue;if((g._k||(g._k=norm(g.nombre+' '+g.ced))).indexOf(q)>=0){r.push(g);if(r.length>=8)break;}}
+  return r.length?r.map(g=>'<button type="button" class="btn ghost sm" style="display:block;width:100%;text-align:left;margin-bottom:4px" data-topnuevo="'+esc(g.ced)+'|'+esc(g.nombre)+'"><b>'+esc(titulo(g.nombre))+'</b> · '+esc(g.cargo||'')+' · '+esc(titulo(g.dep||'sin depto'))+'</button>').join(''):'<div class="muted" style="font-size:12.5px;padding:4px 2px">Nadie coincide (o ya está en la topología).</div>';
+}
+function topLista(T,D){
+  const pq=T.movQ||'',pd=T.movDep==null?'':T.movDep,SIN='(sin)';
+  let lista=D.gente.slice().sort((x,y)=>((x.dep?0:1)-(y.dep?0:1))||String(x.dep||'').localeCompare(String(y.dep||''))||String(x.nombre).localeCompare(String(y.nombre)));
+  if(pd)lista=lista.filter(g=>pd===SIN?!g.dep:g.dep===pd);
+  if(pq.length>=2){const q=norm(pq);lista=lista.filter(g=>norm(g.nombre+' '+g.ced+' '+(g.cargo||'')).indexOf(q)>=0);}
+  return lista;
+}
+function topFilas(T,D,lista,deps){
+  if(!lista.length)return '<tr><td colspan="4" class="muted" style="text-align:center;padding:14px">Nadie coincide con el filtro.</td></tr>';
+  const sel='padding:4px 6px;border:1px solid var(--line);border-radius:8px;font:inherit;max-width:300px';
+  return lista.map(g=>'<tr><td><b>'+esc(titulo(g.nombre))+'</b></td><td class="m">'+esc(g.ced)+'</td><td>'+esc(g.cargo||'—')+'</td><td>'+
+    (T.movEdit===g.ced?'<select data-topmv="'+esc(g.ced)+'" style="'+sel+'">'+(g.dep?'':'<option value="">— sin departamento —</option>')+deps.map(d=>'<option value="'+esc(d)+'"'+(g.dep===d?' selected':'')+'>'+esc(titulo(d))+'</option>').join('')+'</select> <button type="button" class="btn ghost sm" data-topmvedit="">Cancelar</button>':
+     '<button type="button" data-topmvedit="'+esc(g.ced)+'" style="border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 8px;font:inherit;font-size:13px;cursor:pointer;text-align:left;max-width:300px">'+(g.dep?esc(titulo(g.dep)):'<span style="color:#b26a00">— sin departamento —</span>')+' <span class="muted">▾</span></button>')+'</td></tr>').join('');
+}
+function topRefrescaPadron(){
+  const T=R.top,D=T&&T.data;if(!D)return;const deps=Object.keys(D.deps).sort((a,b)=>a.localeCompare(b,'es')),lista=topLista(T,D);
+  const b=$('topMovBody'),n=$('topMovN');if(b)b.innerHTML=topFilas(T,D,lista,deps);if(n)n.textContent=lista.length+' colaborador(es)';
+}
 async function topMover(selEl){
   const T=R.top,D=T.data,ced=selEl.dataset.topmv,dep=selEl.value,g=D.gente.find(x=>x.ced===ced);if(!g)return;
   const antes=g.dep||'';if(dep===antes)return;
-  if(!await dlgSi('¿Mover a '+titulo(g.nombre)+' de '+(antes?titulo(antes):'(sin departamento)')+' a '+titulo(dep)+'? Desde ese momento lo atienden la secretaria y el jefe de '+titulo(dep)+'.')){selEl.value=antes;return;}
-  g.dep=dep;if(antes&&D.deps[antes])D.deps[antes]--;D.deps[dep]=(D.deps[dep]||0)+1;D.sinDep=(D.sinDep||[]).filter(x=>x.ced!==ced);
+  if(!await dlgSi('¿Mover a '+titulo(g.nombre)+' de '+(antes?titulo(antes):'(sin departamento)')+' a '+titulo(dep)+'? Desde ese momento lo atienden la secretaria y el jefe de '+titulo(dep)+'.')){selEl.value=antes;T.movEdit=null;topRefrescaPadron();return;}
+  T.movEdit=null;g.dep=dep;if(antes&&D.deps[antes])D.deps[antes]--;D.deps[dep]=(D.deps[dep]||0)+1;D.sinDep=(D.sinDep||[]).filter(x=>x.ced!==ced);
   encolar('v3_persona_depto',{cedula:ced,depto:dep},'Departamento · '+titulo(g.nombre)+' → '+titulo(dep));render();
 }
 async function topPadronXls(){
@@ -2299,7 +2321,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.solalta!==undefined){const k='lis_'+t.dataset.solalta;R.open[k]=R.open[k]?undefined:{};if(!R.open[k])delete R.open[k];render();return;}
   if(t.dataset.pbaja!==undefined){const k='baja_'+clave(t.dataset.pbaja);R.open[k]={n:t.dataset.pbaja};render();return;}
 });
-document.addEventListener('input',e=>{if(e.target.id==='topMovQ'){R.top.movQ=e.target.value;const pos=e.target.selectionStart;render();const b=$('topMovQ');if(b){b.focus();b.setSelectionRange(pos,pos);}return;}if(e.target.id==='topQ'){R.top.q=e.target.value;const pos=e.target.selectionStart;render();const b=$('topQ');if(b){b.focus();b.setSelectionRange(pos,pos);}return;}if(e.target.id==='admBusca'){R.adm.q=e.target.value;const pos=e.target.selectionStart;render();const b=$('admBusca');if(b){b.focus();b.setSelectionRange(pos,pos);}}});
+document.addEventListener('input',e=>{if(e.target.id==='topMovQ'){R.top.movQ=e.target.value;clearTimeout(R.top._tq);R.top._tq=setTimeout(topRefrescaPadron,120);return;}if(e.target.id==='topQ'){R.top.q=e.target.value;const c=$('topQres');if(c&&R.top.data)c.innerHTML=topBusca(R.top,R.top.data,topNodos(R.top));return;}if(e.target.id==='admBusca'){R.adm.q=e.target.value;const pos=e.target.selectionStart;render();const b=$('admBusca');if(b){b.focus();b.setSelectionRange(pos,pos);}}});
 document.addEventListener('change',e=>{if(e.target.id==='admDep'){R.adm.dep=e.target.value;render();}});
 document.addEventListener('click',async e=>{
   if(e.target.classList&&e.target.classList.contains('techk'))return;
@@ -2357,6 +2379,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='topMovX'){R.top.mov=null;render();return;}
   if(t.id==='topMovXls'){topPadronXls();return;}
   if(t.dataset&&t.dataset.topfil!=null){R.top.movDep=t.dataset.topfil;R.top.movQ='';render();const c=$('topPadron');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});return;}
+  if(d.topmvedit!=null){R.top.movEdit=d.topmvedit||null;topRefrescaPadron();const se=d.topmvedit&&document.querySelector('select[data-topmv="'+CSS.escape(d.topmvedit)+'"]');if(se){se.focus();try{se.showPicker&&se.showPicker();}catch(_){}}return;}
   if(d.topnuevo){const [ced,nom]=d.topnuevo.split('|');R.top.nuevo=false;R.top.data.accesos.push({ced,nombre:nom,nivel:R.top.nivel,dep:''});toast('Ahora elija sus departamentos en su tarjeta');render();return;}
   if(d.topdel){const [ced,dep]=d.topdel.split('|');const n=topNodos(R.top).find(x=>x.ced===ced);if(n)topGuardar(ced,n.nombre,n.deps.filter(x=>x!==dep));return;}
   if(d.topquitar){const n=topNodos(R.top).find(x=>x.ced===d.topquitar);if(n&&await dlgSi('¿Quitarle a '+titulo(n.nombre)+' todos sus departamentos? Dejará de ver su personal en el panel.')){topGuardar(n.ced,n.nombre,[]);R.top.data.accesos=R.top.data.accesos.filter(a=>!(a.ced===n.ced&&a.nivel===R.top.nivel));render();}return;}
